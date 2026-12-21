@@ -13,7 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.SelectionContainer
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -191,6 +191,7 @@ internal fun ReaderScreen(
     var showCharacters by remember(document.id) { mutableStateOf(false) }
     var showSleepMenu by remember { mutableStateOf(false) }
     val selectedVoice = voiceOptions.firstOrNull { "${it.providerId}:${it.id}" == selectedVoiceId }
+    val highlightColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
     Column(Modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.weight(1f)) {
@@ -247,7 +248,7 @@ internal fun ReaderScreen(
                 }
                 val word = DocumentCleaner.wordAt(document.text, cursor)
                 if (word != null) {
-                    addStyle(SpanStyle(background = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)), word.first, word.last + 1)
+                    addStyle(SpanStyle(background = highlightColor), word.first, word.last + 1)
                 }
             }
             Text(
