@@ -32,7 +32,7 @@ function loadVoicePresets() {
       id,
       name: String(entry.name || "Voice preset").slice(0, 80),
       voiceId,
-      modelId: String(entry.modelId || process.env.ELEVENLABS_MODEL_ID || "eleven_multilingual_v2").slice(0, 80),
+      modelId: String(entry.modelId || process.env.OPEN_TTS_MODEL_ID || "open-neural-tts").slice(0, 80),
       language: String(entry.language || "").slice(0, 32),
       stability: bounded(entry.stability, 0.45),
       similarityBoost: bounded(entry.similarityBoost, 0.8),
@@ -306,52 +306,53 @@ async function searchAll(query, limit) {
   return { results: [...unique.values()].slice(0, limit * providers.length), warnings };
 }
 
-async function listElevenLabsVoices() {
-  const key = process.env.ELEVENLABS_API_KEY;
-  if (!key) throw Object.assign(new Error("Cloud voices are not configured on this server."), { status: 503 });
-  return providerJson("https://api.elevenlabs.io/v1/voices", { headers: { "xi-api-key": key } });
+async function listOpenVoices() {
+  const endpoint = process.env.OPEN_TTS_VOICES_ENDPOINT;
+  if (!endpoint) throw Object.assign(new Error("Open voice endpoints are not configured on this server."), { status: 503 });
+  const headers = process.env.OPEN_TTS_API_KEY
+    ? { authorization: `Bearer ${process.env.OPEN_TTS_API_KEY}` }
+    : {};
+  return providerJson(endpoint, { headers });
 }
 
-async function synthesizeElevenLabs(body, maxChars) {
-  const key = process.env.ELEVENLABS_API_KEY;
-  if (!key) throw Object.assign(new Error("Cloud voices are not configured on this server."), { status: 503 });
+async function synthesizeOpenEndpoint(body, maxChars) {
+  const endpoint = process.env.OPEN_TTS_ENDPOINT;
+  if (!endpoint) throw Object.assign(new Error("Open voice endpoints are not configured on this server."), { status: 503 });
   const text = String(body.text || "").trim();
   const preset = body.presetId ? voicePresets.find((item) => item.id === body.presetId) : null;
   if (body.presetId && !preset) throw Object.assign(new Error("That voice preset is not configured on the server."), { status: 400 });
-  const voiceId = String(preset?.voiceId || body.voiceId || process.env.ELEVENLABS_DEFAULT_VOICE_ID || "");
-  const modelId = String(preset?.modelId || process.env.ELEVENLABS_MODEL_ID || "eleven_multilingual_v2");
+  const voiceId = String(preset?.voiceId || body.voiceId || process.env.OPEN_TTS_DEFAULT_VOICE_ID || "");
+  const modelId = String(preset?.modelId || process.env.OPEN_TTS_MODEL_ID || "open-neural-tts");
   if (!text) throw Object.assign(new Error("Text is required."), { status: 400 });
   if (text.length > maxChars) throw Object.assign(new Error(`Text exceeds the ${maxChars} character limit.`), { status: 413 });
   if (!/^[\w-]{2,80}$/.test(voiceId)) throw Object.assign(new Error("A valid voiceId is required."), { status: 400 });
-  const url = new URL(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}/with-timestamps`);
-  url.searchParams.set("output_format", "mp3_44100_128");
-  const response = await fetch(url, {
+  const headers = {
+    accept: "application/json",
+    "content-type": "application/json",
+  };
+  if (process.env.OPEN_TTS_API_KEY) headers.authorization = `Bearer ${process.env.OPEN_TTS_API_KEY}`;
+  const response = await fetch(endpoint, {
     method: "POST",
     signal: AbortSignal.timeout(45_000),
-    headers: {
-      accept: "application/json",
-      "content-type": "application/json",
-      "xi-api-key": key,
-    },
+    headers,
     body: JSON.stringify({
       text,
       model_id: modelId,
-      apply_text_normalization: "auto",
-      voice_settings: {
+      voice_id: voiceId,
+      voice_settings: preset ? {
         stability: preset?.stability ?? 0.45,
         similarity_boost: preset?.similarityBoost ?? 0.8,
         style: preset?.style ?? 0.25,
-        use_speaker_boost: true,
-      },
+      } : undefined,
     }),
   });
   if (!response.ok) {
     const message = (await response.text()).slice(0, 500);
-    throw Object.assign(new Error(`ElevenLabs returned HTTP ${response.status}: ${message}`), { status: response.status });
+    throw Object.assign(new Error(`Open TTS endpoint returned HTTP ${response.status}: ${message}`), { status: response.status });
   }
   const output = await response.json();
   if (typeof output.audio_base64 !== "string" || !output.audio_base64) {
-    throw new Error("ElevenLabs returned no audio.");
+    throw new Error("Open TTS endpoint returned no audio.");
   }
   return {
     audio_base64: output.audio_base64,
@@ -369,7 +370,7 @@ export function createServer() {
       }
       if (!authorized(request)) return jsonResponseError(response, 401, "A valid Reader API bearer token is required.");
       if (request.method === "GET" && url.pathname === "/api/voices") {
-        const voices = await listElevenLabsVoices();
+        const voices = await listOpenVoices();
         return send(response, 200, { voices: voices.voices || [], presets: voicePresets });
       }
       if (request.method === "GET" && url.pathname === "/api/search") {
@@ -391,14 +392,14 @@ export function createServer() {
         if (text.length > config.maxTtsChars) {
           return jsonResponseError(response, 413, `Text exceeds the ${config.maxTtsChars} character limit.`);
         }
-        if (!process.env.ELEVENLABS_API_KEY) {
-          return jsonResponseError(response, 503, "Cloud voices are not configured on this server.");
+        if (!process.env.OPEN_TTS_ENDPOINT) {
+          return jsonResponseError(response, 503, "Open voice endpoints are not configured on this server.");
         }
         const characterCount = text.length;
         if (!consumeDailySpeech(clientAddress(request), characterCount)) {
           return jsonResponseError(response, 429, "Daily cloud narration character quota reached. Use the on-device voice or retry tomorrow.");
         }
-        const result = await synthesizeElevenLabs(body, config.maxTtsChars);
+        const result = await synthesizeOpenEndpoint(body, config.maxTtsChars);
         return send(response, 200, result);
       }
       return jsonResponseError(response, 404, "Route not found.");

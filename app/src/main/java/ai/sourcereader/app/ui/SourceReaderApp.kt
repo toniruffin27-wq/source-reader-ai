@@ -80,7 +80,7 @@ import ai.sourcereader.app.model.ReaderDocument
 import ai.sourcereader.app.model.SearchResult
 import ai.sourcereader.app.playback.ReaderPlaybackService
 import ai.sourcereader.app.voice.AndroidTtsProvider
-import ai.sourcereader.app.voice.ElevenLabsProvider
+import ai.sourcereader.app.voice.OpenEndpointProvider
 import ai.sourcereader.app.voice.VoiceOption
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -97,7 +97,7 @@ fun SourceReaderApp() {
     val importer = remember { DocumentImporter(context) }
     val api = remember(store) { ReaderApi(store::backendUrl, store::apiToken) }
     val localVoice = remember { AndroidTtsProvider(context) }
-    val cloudVoice = remember(api) { ElevenLabsProvider(api) }
+    val cloudVoice = remember(api) { OpenEndpointProvider(api) }
     val audioCache = remember { AudioCache(context) }
     val scope = rememberCoroutineScope()
 
@@ -255,10 +255,10 @@ fun SourceReaderApp() {
             return
         }
         val choice = voiceOptions.firstOrNull { "${it.providerId}:${it.id}" == selectedVoiceId }
-        val voiceId = choice?.takeIf { it.providerId == "elevenlabs" }?.voiceId
-            ?: choice?.takeIf { it.providerId == "elevenlabs" }?.id?.removePrefix("preset:")
+        val voiceId = choice?.takeIf { it.providerId == "open-endpoint" }?.voiceId
+            ?: choice?.takeIf { it.providerId == "open-endpoint" }?.id?.removePrefix("preset:")
         if (voiceId == null) {
-            status = "Choose an ElevenLabs voice first."
+            status = "Choose an open endpoint voice first."
             return
         }
         val presetId = choice?.presetId
@@ -297,7 +297,7 @@ fun SourceReaderApp() {
 
     fun previewVoice(option: VoiceOption) {
         selectedVoiceId = option.providerId + ":" + option.id
-        if (option.providerId == "elevenlabs") {
+        if (option.providerId == "open-endpoint") {
             val controller = mediaController ?: return
             scope.launch {
                 busy = true
@@ -435,24 +435,14 @@ fun SourceReaderApp() {
     }
 
     val colors = if (highContrast) {
-        lightColorScheme(
-            primary = Color(0xFF101010),
-            onPrimary = Color.White,
-            background = Color.White,
-            surface = Color.White,
-            onSurface = Color.Black,
-            onBackground = Color.Black,
+        DeepSunsetColors.copy(
+            primary = Color(0xFFFFDEA7),
+            background = Color.Black,
+            surface = Color(0xFF09070D),
+            onSurface = Color.White,
+            onBackground = Color.White,
         )
-    } else {
-        lightColorScheme(
-            primary = Color(0xFF31574F),
-            onPrimary = Color.White,
-            background = Color(0xFFF6F4EF),
-            surface = Color(0xFFFFFEFB),
-            onSurface = Color(0xFF202824),
-            onBackground = Color(0xFF202824),
-        )
-    }
+    } else DeepSunsetColors
 
     MaterialTheme(colorScheme = colors) {
         Scaffold(
@@ -607,11 +597,13 @@ fun SourceReaderApp() {
                             highContrast = highContrast,
                             dyslexiaFriendly = dyslexiaFriendly,
                             removeCitations = removeCitations,
+                            initialVoiceDesign = store.voiceDesignDescription(),
+                            initialPronunciations = store.pronunciationRules(),
                             onSaveBackend = { value, token ->
                                 runCatching { store.setBackendUrl(value); store.setApiToken(token) }
                                     .onSuccess {
                                         status = "Reader API settings saved."
-                                        voiceOptions = voiceOptions.filterNot { it.providerId == "elevenlabs" }
+                                        voiceOptions = voiceOptions.filterNot { it.providerId == "open-endpoint" }
                                         scope.launch {
                                             runCatching { cloudVoice.voices() }
                                                 .onSuccess { voiceOptions = voiceOptions + it }
@@ -627,6 +619,11 @@ fun SourceReaderApp() {
                                 runCatching { store.setPronunciationRules(rules) }
                                     .onSuccess { status = "Pronunciation dictionary saved." }
                                     .onFailure { status = it.message ?: "Could not save pronunciation rules." }
+                            },
+                            onSaveVoiceDesign = { description ->
+                                runCatching { store.setVoiceDesignDescription(description) }
+                                    .onSuccess { status = "Local voice design profile saved." }
+                                    .onFailure { status = it.message ?: "Could not save voice design profile." }
                             },
                             )
                         }
@@ -661,7 +658,7 @@ fun SourceReaderApp() {
         onRefreshCloud = {
             scope.launch {
                 runCatching { cloudVoice.voices() }
-                    .onSuccess { cloud -> voiceOptions = voiceOptions.filterNot { it.providerId == "elevenlabs" } + cloud }
+                    .onSuccess { cloud -> voiceOptions = voiceOptions.filterNot { it.providerId == "open-endpoint" } + cloud }
                     .onFailure { status = "Could not load cloud voices: ${it.message}" }
             }
         },

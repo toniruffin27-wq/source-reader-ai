@@ -1,11 +1,11 @@
 # Source Reader AI
 
-An original Android research and read-aloud reader for phones and tablets. It combines local document ingestion and Android TTS with an optional server-side ElevenLabs adapter and research search connectors. The interface uses familiar reader patterns without copying ElevenReader's proprietary visual design, assets, or implementation.
+An original Android research and read-aloud reader for phones and tablets. It combines local document ingestion and Android TTS with an optional self-hosted/open endpoint adapter and research search connectors. The interface uses a free, open Deep Sunset Gold design system.
 
 ## Stack
 
 - Android: Kotlin, Jetpack Compose, Material 3, Media3, Android TextToSpeech
-- Optional API: Node.js 20+ (built-in modules only), with ElevenLabs and research API keys kept server-side
+- Optional API: Node.js 20+ (built-in modules only), with open/self-hosted TTS and research provider credentials kept server-side
 - Storage: app-private files and SharedPreferences for the MVP; no account or cloud sync required
 
 ## Build and run
@@ -53,11 +53,11 @@ For a tablet-only setup without a local Android SDK, use Android Studio or the G
 
 - Import PDF, EPUB, DOCX, TXT, Markdown, and HTML with page/line cleanup; scan a page image with OCR; import a URL using reader-mode extraction.
 - Compose or paste text, keep a local library, search Crossref/OpenAlex/Semantic Scholar/arXiv, and open Google Scholar or web search in a browser.
-- Switch between Android's installed offline voices and optional ElevenLabs voices; preview voices, save a document narrator, use pronunciation replacements, and fall back to local TTS if cloud synthesis fails.
+- Switch between Android's installed offline voices and optional open/self-hosted voices; preview voices, save a document narrator, use pronunciation replacements, and fall back to local TTS if an endpoint is unavailable.
 - Read-along highlighting, speed 0.25×–4×, chapter skip, bookmarks, notes, highlights, sleep timer, high contrast, dyslexia-friendly type, cached cloud audio, and Media3 background playback/notification.
 - Search results preserve title, authors, date, DOI, abstract, and source URL. Search providers that require keys are proxied by the optional server.
 
-The MVP does not bundle proprietary voice models, provider keys, or a voice-design model. Voice design is represented by a provider capability hook; it stays unavailable until a server-side provider explicitly supports it.
+The MVP does not bundle proprietary voice models or provider keys. Local voice design profiles are saved on-device; compatible open/self-hosted endpoints can consume the profile prompt.
 
 ## Configuration
 

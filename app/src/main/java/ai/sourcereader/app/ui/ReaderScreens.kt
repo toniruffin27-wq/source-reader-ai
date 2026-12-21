@@ -46,6 +46,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import ai.sourcereader.app.data.DocumentCleaner
 import ai.sourcereader.app.data.SpeechChunker
@@ -65,7 +67,18 @@ internal fun LibraryScreen(
     onDelete: (ReaderDocument) -> Unit,
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-        Text("Your reading, in rhythm", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        Text(
+            "SOURCE READER",
+            style = TextStyle(
+                fontFamily = FontFamily.Serif,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 42.sp,
+                letterSpacing = 2.sp,
+                textAlign = TextAlign.Start,
+            ),
+            color = DeepSunsetTokens.champagne,
+        )
+        Text("Studio reading intelligence", style = MaterialTheme.typography.titleMedium, color = DeepSunsetTokens.gold)
         Text("Bring a document, article, or thought. Choose how you want to hear it.", modifier = Modifier.padding(top = 6.dp))
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -206,7 +219,7 @@ internal fun ReaderScreen(
 
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 4.dp)) {
             Button(onClick = onLocalPlay, enabled = !busy) { Text("Play offline") }
-            OutlinedButton(onClick = onCloudPlay, enabled = !busy && selectedVoice?.providerId == "elevenlabs") { Text("Play cloud") }
+            OutlinedButton(onClick = onCloudPlay, enabled = !busy && selectedVoice?.providerId == "open-endpoint") { Text("Play endpoint") }
             OutlinedButton(onClick = onStop, enabled = isPlaying || busy) { Text("Stop") }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -300,15 +313,21 @@ internal fun SettingsScreen(
     highContrast: Boolean,
     dyslexiaFriendly: Boolean,
     removeCitations: Boolean,
+    initialVoiceDesign: String,
+    initialPronunciations: Map<String, String>,
     onSaveBackend: (String, String) -> Unit,
     onContrast: (Boolean) -> Unit,
     onDyslexia: (Boolean) -> Unit,
     onRemoveCitations: (Boolean) -> Unit,
     onSavePronunciations: (Map<String, String>) -> Unit,
+    onSaveVoiceDesign: (String) -> Unit,
 ) {
     var url by remember(backendUrl) { mutableStateOf(backendUrl) }
     var token by remember(apiToken) { mutableStateOf(apiToken) }
-    var dictionary by remember { mutableStateOf("") }
+    var dictionary by remember(initialPronunciations) {
+        mutableStateOf(initialPronunciations.entries.joinToString("\n") { (word, pronunciation) -> "$word=$pronunciation" })
+    }
+    var voiceDesign by remember(initialVoiceDesign) { mutableStateOf(initialVoiceDesign) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text("Reader settings", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Text("Cloud keys stay on your server. Local reading does not need an account.")
@@ -355,8 +374,19 @@ internal fun SettingsScreen(
         ) { Text("Save dictionary") }
         Divider(Modifier.padding(vertical = 12.dp))
         Text("Voice design", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        Text("The provider interface includes a voice-design capability hook. Enable it only when your configured provider supports creation and consent workflows.")
-        OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.padding(top = 8.dp)) { Text("Voice design provider not configured") }
+        Text("Describe warmth, cadence, register, accent, emotional range, and room presence. The profile is stored locally and can be used by compatible open endpoints.")
+        OutlinedTextField(
+            value = voiceDesign,
+            onValueChange = { voiceDesign = it },
+            label = { Text("Narrator profile prompt") },
+            modifier = Modifier.fillMaxWidth().height(120.dp).padding(top = 8.dp),
+        )
+        GoldButton(
+            text = "Save voice design",
+            onClick = { onSaveVoiceDesign(voiceDesign.trim()) },
+            modifier = Modifier.padding(top = 8.dp),
+            enabled = voiceDesign.isNotBlank(),
+        )
     }
 }
 

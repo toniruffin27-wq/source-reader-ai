@@ -7,6 +7,8 @@
     <application
         android:name=".ReaderApplication"
         android:allowBackup="false"
+        android:icon="@drawable/ic_source_reader"
+        android:roundIcon="@drawable/ic_source_reader"
         android:label="Source Reader AI"
         android:theme="@style/Theme.SourceReader"
         android:usesCleartextTraffic="${allowCleartextTraffic}">

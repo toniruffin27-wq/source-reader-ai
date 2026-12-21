@@ -118,7 +118,7 @@ internal fun VoicePickerDialog(
                     if (filtered.isEmpty()) item { Text("No matching voices.") }
                 }
                 Spacer(Modifier.height(6.dp))
-                Text("Voice design is an extension hook; no creation provider is configured.", style = MaterialTheme.typography.labelSmall)
+                Text("Narrator profiles can be designed and saved in Settings.", style = MaterialTheme.typography.labelSmall)
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },

@@ -93,6 +93,16 @@ class ReaderStore(context: Context) {
         preferences.edit().putBoolean(KEY_REMOVE_CITATIONS, enabled).apply()
     }
 
+    fun voiceDesignDescription(): String =
+        preferences.getString(KEY_VOICE_DESIGN, "") ?: ""
+
+    fun setVoiceDesignDescription(description: String) {
+        require(description.length <= 500) { "Voice design descriptions must be 500 characters or fewer." }
+        check(preferences.edit().putString(KEY_VOICE_DESIGN, description.trim()).commit()) {
+            "Could not save the voice design profile."
+        }
+    }
+
     private fun isAllowedBackendUrl(value: String): Boolean = runCatching {
         val uri = URI(value)
         uri.userInfo == null && uri.host != null && uri.query == null && uri.fragment == null &&
@@ -167,5 +177,6 @@ class ReaderStore(context: Context) {
         const val KEY_HIGH_CONTRAST = "high_contrast"
         const val KEY_DYSLEXIA = "dyslexia_friendly"
         const val KEY_REMOVE_CITATIONS = "remove_citation_markers"
+        const val KEY_VOICE_DESIGN = "voice_design_description"
     }
 }

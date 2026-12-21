@@ -41,7 +41,7 @@ class ReaderApi(private val baseUrl: () -> String, private val token: () -> Stri
             if (id.isBlank()) return@mapNotNull null
             VoiceOption(
                 id = id,
-                providerId = "elevenlabs",
+                providerId = "open-endpoint",
                 name = item.optString("name", "Voice"),
                 language = item.optJSONObject("labels")?.optString("language").orEmpty(),
                 description = item.optJSONObject("labels")?.optString("description").orEmpty(),
@@ -57,7 +57,7 @@ class ReaderApi(private val baseUrl: () -> String, private val token: () -> Stri
             if (id.isBlank() || voiceId.isBlank()) return@mapNotNull null
             VoiceOption(
                 id = "preset:$id",
-                providerId = "elevenlabs",
+                providerId = "open-endpoint",
                 name = item.optString("name", "Voice preset"),
                 language = item.optString("language"),
                 description = "Preset · ${item.optString("modelId")}",
