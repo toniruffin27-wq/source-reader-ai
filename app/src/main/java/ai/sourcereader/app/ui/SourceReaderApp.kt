@@ -215,8 +215,8 @@ fun SourceReaderApp() {
         }
     }
 
-    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), ::importDocument)
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview(), ::scanImage)
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { importDocument(it) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { scanImage(it) }
 
     fun playLocal(document: ReaderDocument, offset: Int = cursor, endExclusive: Int? = null) {
         val range = endExclusive?.let { end ->
@@ -528,7 +528,7 @@ fun SourceReaderApp() {
                             onVoicePreview = { previewVoice(it) },
                             onLocalPlay = { playLocal(selected!!, cursor) },
                             onCloudPlay = { playCloud(selected!!, cursor) },
-                            onStop = ::stopPlayback,
+                            onStop = { stopPlayback() },
                             onSpeedChange = {
                                 speed = it
                                 mediaController?.setPlaybackSpeed(it)
@@ -574,7 +574,7 @@ fun SourceReaderApp() {
                                     stopPlayback()
                                 }
                             },
-                            onDocumentChange = ::saveDocument,
+                            onDocumentChange = { saveDocument(it) },
                             )
                             tab == ReaderTab.LIBRARY -> LibraryScreen(
                             documents = documents,
@@ -594,8 +594,8 @@ fun SourceReaderApp() {
                             results = searchResults,
                             busy = busy,
                             onQueryChange = { searchText = it },
-                            onSearch = ::search,
-                            onQueue = ::queueResult,
+                            onSearch = { search() },
+                            onQueue = { queueResult(it) },
                             onOpenUrl = { url ->
                                 runCatching {
                                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
@@ -648,7 +648,7 @@ fun SourceReaderApp() {
             showPaste = false
         },
     )
-    if (showUrl) UrlDialog(onDismiss = { showUrl = false }, onImport = ::openUrl)
+    if (showUrl) UrlDialog(onDismiss = { showUrl = false }, onImport = { openUrl(it) })
     if (showVoicePicker) VoicePickerDialog(
         voices = voiceOptions,
         selectedId = selectedVoiceId,
@@ -658,7 +658,7 @@ fun SourceReaderApp() {
             selected?.let { saveDocument(it.copy(narratorId = selectedVoiceId)) }
             showVoicePicker = false
         },
-        onPreview = ::previewVoice,
+        onPreview = { previewVoice(it) },
         onRefreshCloud = {
             scope.launch {
                 runCatching { cloudVoice.voices() }
