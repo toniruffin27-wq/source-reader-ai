@@ -299,6 +299,7 @@ private fun BoxMenu(expanded: Boolean, onExpanded: (Boolean) -> Unit, onSelect: 
     androidx.compose.foundation.layout.Box {
         TextButton(onClick = { onExpanded(true) }) { Text("Sleep timer") }
         DropdownMenu(expanded = expanded, onDismissRequest = { onExpanded(false) }) {
+            DropdownMenuItem(text = { Text("End of chapter") }, onClick = { onSelect(-1) })
             listOf(5, 15, 30, 60).forEach { minutes ->
                 DropdownMenuItem(text = { Text("$minutes minutes") }, onClick = { onSelect(minutes) })
             }

@@ -66,7 +66,6 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
-import androidx.media3.common.PlaybackParameters
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import ai.sourcereader.app.data.AudioCache
@@ -80,8 +79,12 @@ import ai.sourcereader.app.model.ReaderAnnotation
 import ai.sourcereader.app.model.ReaderDocument
 import ai.sourcereader.app.model.SearchResult
 import ai.sourcereader.app.playback.ReaderPlaybackService
+import ai.sourcereader.app.playback.PlayerController
+import ai.sourcereader.app.playback.TimestampAligner
 import ai.sourcereader.app.voice.AndroidTtsProvider
 import ai.sourcereader.app.voice.OpenEndpointProvider
+import ai.sourcereader.app.voice.VoiceRouteRequest
+import ai.sourcereader.app.voice.VoiceRouter
 import ai.sourcereader.app.voice.VoiceOption
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -99,6 +102,11 @@ fun SourceReaderApp() {
     val api = remember(store) { ReaderApi(store::backendUrl, store::apiToken) }
     val localVoice = remember { AndroidTtsProvider(context) }
     val cloudVoice = remember(api) { OpenEndpointProvider(api) }
+    val voiceRouter = remember(cloudVoice) {
+        VoiceRouter(mutableMapOf(cloudVoice.id to cloudVoice)).apply {
+            setFallbackProvider(cloudVoice.id)
+        }
+    }
     val audioCache = remember { AudioCache(context) }
     val scope = rememberCoroutineScope()
 
@@ -118,7 +126,9 @@ fun SourceReaderApp() {
     var isPlaying by remember { mutableStateOf(false) }
     var localSpeaking by remember { mutableStateOf(false) }
     var cloudAlignment by remember { mutableStateOf(emptyList<ai.sourcereader.app.voice.AlignedCharacter>()) }
+    var cloudWordSpans by remember { mutableStateOf(emptyList<ai.sourcereader.app.playback.WordSpan>()) }
     var cloudStart by remember { mutableIntStateOf(0) }
+    var cloudText by remember { mutableStateOf("") }
     var searchText by rememberSaveable { mutableStateOf("") }
     var searchResults by remember { mutableStateOf(emptyList<SearchResult>()) }
     var showPaste by remember { mutableStateOf(false) }
@@ -162,8 +172,8 @@ fun SourceReaderApp() {
             val controller = mediaController
             isPlaying = controller?.isPlaying == true || localSpeaking
             if (controller?.isPlaying == true) {
-                val index = cloudAlignment.indexOfLast { it.startMs <= controller.currentPosition }
-                if (index >= 0) cursor = cloudStart + index
+                val activeWord = cloudWordSpans.lastOrNull { it.startMs <= controller.currentPosition }
+                if (activeWord != null) cursor = activeWord.startOffset
             }
             delay(180)
         }
@@ -272,19 +282,26 @@ fun SourceReaderApp() {
             busy = true
             status = "Preparing cloud narration…"
             runCatching {
-                val cacheKey = "${document.id}|$voiceId|${presetId.orEmpty()}|${range.start}|${range.text}"
+                val speechText = DocumentCleaner.normalizeForSpeech(range.text, store.pronunciationRules())
+                val voicePrompt = store.voiceDesignDescription()
+                val cacheKey = "${document.id}|$voiceId|${presetId.orEmpty()}|$voicePrompt|${range.start}|$speechText"
                 val cached = audioCache.find(cacheKey)
                 val file = if (cached != null) cached else {
-                    val speech = cloudVoice.synthesize(
-                        DocumentCleaner.normalizeForSpeech(range.text, store.pronunciationRules()),
-                        voiceId,
-                        presetId,
-                        store.voiceDesignDescription(),
+                    val speech = voiceRouter.synthesize(
+                        VoiceRouteRequest(
+                            text = speechText,
+                            preferredProviderId = choice?.providerId.orEmpty(),
+                            voiceId = voiceId,
+                            presetId = presetId,
+                            voiceProfilePrompt = voicePrompt,
+                        ),
                     )
                     audioCache.getOrWrite(cacheKey, speech)
                 }
                 cloudAlignment = audioCache.alignment(cacheKey)
                 cloudStart = range.start
+                cloudText = speechText
+                cloudWordSpans = TimestampAligner.alignWords(cloudText, cloudStart, cloudAlignment)
                 cursor = range.start
                 playFile(controller, file, document.title, speed)
                 saveDocument(document.copy(narratorId = selectedVoiceId))
@@ -305,15 +322,20 @@ fun SourceReaderApp() {
                 busy = true
                 runCatching {
                     val voiceId = option.voiceId ?: option.id.removePrefix("preset:")
-                    val audio = cloudVoice.synthesize(
-                        "Welcome back. Let us begin where you left off.",
-                        voiceId,
-                        option.presetId,
-                        store.voiceDesignDescription(),
+                    val audio = voiceRouter.synthesize(
+                        VoiceRouteRequest(
+                            text = "Welcome back. Let us begin where you left off.",
+                            preferredProviderId = option.providerId,
+                            voiceId = voiceId,
+                            presetId = option.presetId,
+                            voiceProfilePrompt = store.voiceDesignDescription(),
+                        ),
                     )
                     val file = audioCache.getOrWrite("preview|$voiceId|${option.presetId.orEmpty()}", audio)
                     cloudAlignment = audio.alignment
                     cloudStart = cursor
+                    cloudText = "Welcome back. Let us begin where you left off."
+                    cloudWordSpans = TimestampAligner.alignWords(cloudText, cloudStart, cloudAlignment)
                     playFile(controller, file, "Voice preview", speed)
                 }.onFailure { status = "Voice preview failed: ${it.message}" }
                 busy = false
@@ -527,7 +549,7 @@ fun SourceReaderApp() {
                             onStop = { stopPlayback() },
                             onSpeedChange = {
                                 speed = it
-                                mediaController?.setPlaybackParameters(PlaybackParameters(it, 1f))
+                                mediaController?.let { controller -> PlayerController(controller).setSpeed(it) }
                             },
                             onSeek = { cursor = it; mediaController?.seekTo(0); localVoice.stop() },
                             onSkipSentence = { forward ->
@@ -565,9 +587,16 @@ fun SourceReaderApp() {
                             onSleep = { minutes ->
                                 sleepJob?.cancel()
                                 sleepJob = scope.launch {
-                                    status = "Sleep timer: $minutes minutes."
-                                    delay(minutes * 60_000L)
-                                    stopPlayback()
+                                    if (minutes == -1) {
+                                        val target = DocumentCleaner.nextChapter(selected!!.text, cursor, true)
+                                        status = "Sleep timer: end of chapter."
+                                        while (cursor < target) delay(400)
+                                        stopPlayback()
+                                    } else {
+                                        status = "Sleep timer: $minutes minutes."
+                                        delay(minutes * 60_000L)
+                                        stopPlayback()
+                                    }
                                 }
                             },
                             onDocumentChange = { saveDocument(it) },

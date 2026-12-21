@@ -86,7 +86,9 @@ internal fun VoicePickerDialog(
 ) {
     var query by remember { mutableStateOf("") }
     val filtered = voices.filter {
-        listOf(it.name, it.language, it.description, it.providerId).any { value -> value.contains(query, true) }
+        listOf(it.name, it.language, it.description, it.providerId, it.accent, it.timbre, it.pace)
+            .plus(it.emotionalRange)
+            .any { value -> value.contains(query, true) }
     }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -108,7 +110,12 @@ internal fun VoicePickerDialog(
                             ) {
                                 Column(Modifier.weight(1f)) {
                                     Text(voice.name, fontWeight = FontWeight.Medium)
-                                    Text("${voice.providerId} · ${voice.language.ifBlank { if (voice.offline) "Offline" else "Cloud" }}", style = MaterialTheme.typography.labelSmall)
+                                    Text(
+                                        listOf(voice.providerId, voice.language, voice.accent, voice.timbre, voice.pace)
+                                            .filter(String::isNotBlank).joinToString(" · ")
+                                            .ifBlank { if (voice.offline) "Offline" else "Online endpoint" },
+                                        style = MaterialTheme.typography.labelSmall,
+                                    )
                                 }
                                 TextButton(onClick = { onPreview(voice) }) { Text("Preview") }
                                 TextButton(onClick = { onChoose(voice) }) { Text(if ("${voice.providerId}:${voice.id}" == selectedId) "Selected" else "Use") }

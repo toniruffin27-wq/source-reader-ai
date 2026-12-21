@@ -61,6 +61,8 @@ PlaybackState {
 
 The API applies bearer authentication, request-size limits, per-minute limits, and optional daily character limits. All provider credentials remain server-side. Android TTS works without any endpoint. Open endpoints can be local, LAN, or HTTPS; HTTP is restricted to the Android emulator host.
 
+The configured voice endpoint accepts JSON containing `text`, `model_id`, `voice_id`, and optional `voice_profile_prompt`; respond with JSON containing base64 `audio_base64`, optional character-level `alignment`, and `content_type`. The optional voice catalog endpoint returns `{ "voices": [{ "voice_id", "name", "labels": { "language", "accent", "timbre", "pace", "emotional_range" } }] }`. The default daily character limit is disabled; minute/request limits are abuse guardrails and can be configured.
+
 ## Test coverage
 
 Unit tests cover messy PDF-style page numbering and line wraps, stable offsets, named dialogue, and scrubbing at 3x–4x. Real-device tests should verify 4x scrubbing, Media3 notifications, and Android TTS range callbacks.

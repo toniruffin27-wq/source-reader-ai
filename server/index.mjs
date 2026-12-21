@@ -8,7 +8,7 @@ const config = Object.freeze({
   port: boundedInt(process.env.PORT, 8787, 1, 65535),
   maxTtsChars: boundedInt(process.env.MAX_TTS_CHARS_PER_REQUEST, 4000, 100, 10000),
   ttsPerMinute: boundedInt(process.env.TTS_REQUESTS_PER_MINUTE, 8, 1, 120),
-  ttsCharsPerDay: boundedInt(process.env.TTS_CHARACTERS_PER_DAY, 30000, 1000, 1000000),
+  ttsCharsPerDay: boundedInt(process.env.TTS_CHARACTERS_PER_DAY, 0, 0, 1000000000),
   searchPerMinute: boundedInt(process.env.SEARCH_REQUESTS_PER_MINUTE, 30, 1, 600),
   maxSearchResults: boundedInt(process.env.MAX_SEARCH_RESULTS, 8, 1, 20),
   maxTextBytes: boundedInt(process.env.MAX_TEXT_BYTES, 65536, 1024, 1048576),
@@ -131,6 +131,7 @@ function authorized(request) {
 }
 
 function consumeDailySpeech(address, characters) {
+  if (config.ttsCharsPerDay === 0) return true;
   const day = Math.floor(Date.now() / 86_400_000);
   const current = dailySpeech.get(address);
   const used = current?.day === day ? current.characters : 0;

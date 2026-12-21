@@ -47,6 +47,11 @@ class ReaderApi(private val baseUrl: () -> String, private val token: () -> Stri
                 description = item.optJSONObject("labels")?.optString("description").orEmpty(),
                 offline = false,
                 voiceId = id,
+                accent = item.optJSONObject("labels")?.optString("accent").orEmpty(),
+                timbre = item.optJSONObject("labels")?.optString("timbre").orEmpty(),
+                pace = item.optJSONObject("labels")?.optString("pace").orEmpty(),
+                emotionalRange = item.optJSONObject("labels")?.optString("emotional_range")
+                    ?.split(',', ';')?.map(String::trim)?.filter(String::isNotBlank)?.toSet().orEmpty(),
             )
         }
         val presets = response.optJSONArray("presets") ?: JSONArray()
