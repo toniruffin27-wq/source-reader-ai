@@ -1,0 +1,22 @@
+[
+  {
+    "id": "warm-narrator",
+    "name": "Warm narrator",
+    "voiceId": "replace-with-your-provider-voice-id",
+    "modelId": "eleven_multilingual_v2",
+    "language": "en",
+    "stability": 0.45,
+    "similarityBoost": 0.8,
+    "style": 0.25
+  },
+  {
+    "id": "clear-research",
+    "name": "Clear research",
+    "voiceId": "replace-with-your-provider-voice-id",
+    "modelId": "eleven_multilingual_v2",
+    "language": "en",
+    "stability": 0.62,
+    "similarityBoost": 0.74,
+    "style": 0.12
+  }
+]
