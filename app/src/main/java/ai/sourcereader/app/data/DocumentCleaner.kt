@@ -18,9 +18,20 @@ object DocumentCleaner {
             .replace(Regex("(?m)^[\\p{Zs} ]+|[\\p{Zs} ]+$"), "")
             .replace(Regex("(?m)\\n{3,}"), "\n\n")
 
-        text = text.lineSequence()
-            .filterNot { pageNumber.matches(it) }
-            .joinToString("\n")
+        val cleanedLines = mutableListOf<String>()
+        var afterPageNumber = false
+        text.lineSequence().forEach { line ->
+            if (pageNumber.matches(line)) {
+                while (cleanedLines.lastOrNull()?.isBlank() == true) cleanedLines.removeAt(cleanedLines.lastIndex)
+                afterPageNumber = true
+            } else if (afterPageNumber && line.isBlank()) {
+                Unit
+            } else {
+                cleanedLines += line
+                afterPageNumber = false
+            }
+        }
+        text = cleanedLines.joinToString("\n")
 
         if (removeCitationMarkers) {
             text = text.replace(citation, "").replace(Regex("[ \\t]{2,}"), " ")
@@ -40,7 +51,9 @@ object DocumentCleaner {
 
     fun chapters(text: String): List<Int> {
         val headings = Regex("(?m)^\\s*(?:#{1,6}\\s+|(?:chapter|part|section)\\s+[\\divxlcdm]+\\b|[A-Z][^.!?]{2,80})\\s*$", RegexOption.IGNORE_CASE)
-        val offsets = headings.findAll(text).map { it.range.first }.toList()
+        val offsets = headings.findAll(text).map { match ->
+            match.range.first + match.value.indexOfFirst { !it.isWhitespace() }
+        }.toList()
         return (listOf(0) + offsets.dropWhile { it == 0 }).distinct().sorted()
     }
 

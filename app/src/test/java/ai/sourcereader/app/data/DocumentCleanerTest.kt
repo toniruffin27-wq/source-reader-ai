@@ -30,8 +30,8 @@ class DocumentCleanerTest {
     @Test
     fun pronunciationRulesUseWholeWords() {
         assertEquals(
-            "Archive is not arXiv.",
-            DocumentCleaner.normalizeForSpeech("arXiv is not arXiv.", mapOf("arXiv" to "Archive")),
+            "Archive is not arXiv2.",
+            DocumentCleaner.normalizeForSpeech("arXiv is not arXiv2.", mapOf("arXiv" to "Archive")),
         )
     }
 }
