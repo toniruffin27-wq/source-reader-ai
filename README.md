@@ -52,7 +52,7 @@ For a tablet-only setup without a local Android SDK, use Android Studio or the G
 ## MVP features
 
 - Import PDF, EPUB, DOCX, TXT, Markdown, and HTML with page/line cleanup; scan a page image with OCR; import a URL using reader-mode extraction.
-- Compose or paste text, keep a local library, search Crossref/OpenAlex/Semantic Scholar/arXiv, and open Google Scholar or web search in a browser.
+- Compose or paste text, keep a local library, search free Crossref/OpenAlex/Semantic Scholar/arXiv connectors, and open Google Scholar or web search in a browser.
 - Switch between Android's installed offline voices and optional open/self-hosted voices; preview voices, save a document narrator, use pronunciation replacements, and fall back to local TTS if an endpoint is unavailable.
 - Read-along highlighting, speed 0.25×–4×, chapter skip, bookmarks, notes, highlights, sleep timer, high contrast, dyslexia-friendly type, cached cloud audio, and Media3 background playback/notification.
 - Search results preserve title, authors, date, DOI, abstract, and source URL. Search providers that require keys are proxied by the optional server.

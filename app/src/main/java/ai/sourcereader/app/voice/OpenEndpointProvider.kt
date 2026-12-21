@@ -9,6 +9,10 @@ class OpenEndpointProvider(private val api: ReaderApi) : CloudSpeechProvider {
     override suspend fun voices(): List<VoiceOption> = api.voices()
         .map { it.copy(providerId = id) }
 
-    override suspend fun synthesize(text: String, voiceId: String, presetId: String?): SpeechAudio =
-        api.synthesize(text, voiceId, presetId)
+    override suspend fun synthesize(
+        text: String,
+        voiceId: String,
+        presetId: String?,
+        voiceProfilePrompt: String?,
+    ): SpeechAudio = api.synthesize(text, voiceId, presetId, voiceProfilePrompt)
 }

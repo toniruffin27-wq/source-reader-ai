@@ -10,6 +10,7 @@ class StableBlockSegmenterTest {
     fun segmentsMessyPdfWithoutDroppingCharacters() {
         val source = "Chapter 2\n\nMira: Keep going.\n\nThis line continues.\n\n[1] Footnote text"
         val blocks = StableBlockSegmenter.segment(source)
+        assertEquals(blocks.map { it.id }, StableBlockSegmenter.segment(source).map { it.id })
         assertTrue(blocks.isNotEmpty())
         assertTrue(blocks.any { it.kind == BlockKind.HEADING })
         assertTrue(blocks.any { it.kind == BlockKind.DIALOGUE })

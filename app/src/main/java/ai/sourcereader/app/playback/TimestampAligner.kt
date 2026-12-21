@@ -7,22 +7,14 @@ data class WordSpan(val text: String, val startOffset: Int, val endOffset: Int, 
 object TimestampAligner {
     fun alignWords(text: String, offsets: Int = 0, alignment: List<AlignedCharacter>): List<WordSpan> {
         if (alignment.isEmpty()) return fallback(text, offsets)
-        val spans = mutableListOf<WordSpan>()
-        var localOffset = 0
-        alignment.joinToString("") { it.character }.split(Regex("\\s+")).forEach { word ->
-            if (word.isBlank()) return@forEach
-            val start = text.indexOf(word, localOffset)
-            if (start >= 0) {
-                val end = start + word.length
-                val first = alignment.indexOfFirst { it.character.isNotBlank() && it.startMs >= 0 }
-                val startMs = alignment.getOrNull(first)?.startMs ?: 0L
-                val endMs = alignment.getOrNull((first + word.length).coerceAtMost(alignment.lastIndex))?.endMs
-                    ?: alignment.lastOrNull()?.endMs ?: startMs
-                spans += WordSpan(word, offsets + start, offsets + end, startMs, endMs)
-                localOffset = end
-            }
+        val spans = Regex("\\S+").findAll(text).mapNotNull { match ->
+            val start = match.range.first
+            val endExclusive = match.range.last + 1
+            val first = alignment.getOrNull(start) ?: return@mapNotNull null
+            val last = alignment.getOrNull(endExclusive - 1) ?: return@mapNotNull null
+            WordSpan(match.value, offsets + start, offsets + endExclusive, first.startMs, last.endMs)
         }
-        return spans.ifEmpty { fallback(text, offsets) }
+        return spans.toList().ifEmpty { fallback(text, offsets) }
     }
 
     fun fallback(text: String, offsets: Int = 0, durationMs: Long = 0L): List<WordSpan> {

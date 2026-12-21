@@ -9,6 +9,10 @@ data class VoiceOption(
     val offline: Boolean,
     val voiceId: String? = null,
     val presetId: String? = null,
+    val accent: String = "",
+    val timbre: String = "",
+    val pace: String = "",
+    val emotionalRange: Set<String> = emptySet(),
 )
 
 data class AlignedCharacter(val character: String, val startMs: Long, val endMs: Long)
@@ -26,7 +30,12 @@ interface VoiceProvider {
 }
 
 interface CloudSpeechProvider : VoiceProvider {
-    suspend fun synthesize(text: String, voiceId: String, presetId: String? = null): SpeechAudio
+    suspend fun synthesize(
+        text: String,
+        voiceId: String,
+        presetId: String? = null,
+        voiceProfilePrompt: String? = null,
+    ): SpeechAudio
 }
 
 interface VoiceDesignProvider {

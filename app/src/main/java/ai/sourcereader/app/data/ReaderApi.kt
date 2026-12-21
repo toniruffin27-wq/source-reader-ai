@@ -68,11 +68,17 @@ class ReaderApi(private val baseUrl: () -> String, private val token: () -> Stri
         }
     }
 
-    suspend fun synthesize(text: String, voiceId: String, presetId: String? = null): SpeechAudio = withContext(Dispatchers.IO) {
+    suspend fun synthesize(
+        text: String,
+        voiceId: String,
+        presetId: String? = null,
+        voiceProfilePrompt: String? = null,
+    ): SpeechAudio = withContext(Dispatchers.IO) {
         val body = JSONObject()
             .put("text", text)
             .put("voiceId", voiceId)
         if (!presetId.isNullOrBlank()) body.put("presetId", presetId)
+        if (!voiceProfilePrompt.isNullOrBlank()) body.put("voiceProfilePrompt", voiceProfilePrompt.take(500))
         val response = request("POST", "/api/tts", body)
         val bytes = Base64.getDecoder().decode(response.getString("audio_base64"))
         val alignment = response.optJSONObject("alignment")

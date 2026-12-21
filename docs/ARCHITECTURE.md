@@ -35,7 +35,7 @@ server/
 2. `ReaderStore` writes documents, bookmarks, annotations, speaker assignments, and user preferences to app-private storage. It never sends imported files to the server automatically.
 3. Playback defaults to Android `TextToSpeech`. The app chunks long passages, applies local pronunciation aliases, and uses TTS range callbacks for word highlighting. Dialogue lines in `Name: text` form can use per-character local voices.
 4. If configured, `OpenEndpointProvider` asks the server for timestamped audio. The server owns endpoint credentials, enforces bearer-token, request-size, per-minute, and daily-character limits, and returns audio plus alignment. Media3 plays/caches the audio and exposes background controls.
-5. Discovery calls the server's fixed connectors for Crossref, OpenAlex, Semantic Scholar, arXiv, optional SerpAPI Google Scholar results, and optional Tavily web results. Search results retain source, citation, DOI, and abstract metadata. When structured Scholar search is not configured, a direct Scholar search result opens in a browser.
+5. Discovery calls free research connectors for Crossref, OpenAlex, Semantic Scholar, and arXiv. Search results retain source, citation, DOI, and abstract metadata. Google Scholar and web search open in the browser without paid search APIs.
 
 ## Provider contract
 
@@ -59,7 +59,7 @@ Copy `server/.env.example` to `.env`. Important values:
 - `READER_API_TOKEN`: random bearer token required when the server is reachable off-device. Keep it separate from provider credentials.
 - `OPEN_TTS_ENDPOINT`, `OPEN_TTS_VOICES_ENDPOINT`, `OPEN_TTS_API_KEY`, `OPEN_TTS_MODEL_ID`, `OPEN_TTS_DEFAULT_VOICE_ID`: open/self-hosted synthesis configuration.
 - `VOICE_PRESETS_FILE`: optional JSON file with unique `id`, `name`, provider `voiceId`, `modelId`, language, and 0–1 `stability`, `similarityBoost`, and `style` settings. Example: `cp voice-presets.example.json voice-presets.json`, replace voice IDs, and point the env variable to it.
-- `SEMANTIC_SCHOLAR_API_KEY`, `SERPAPI_KEY`, `TAVILY_API_KEY`: optional connector credentials.
+- `SEMANTIC_SCHOLAR_API_KEY`: optional key for the free Semantic Scholar API tier.
 - `MAX_TTS_CHARS_PER_REQUEST`, `TTS_REQUESTS_PER_MINUTE`, `TTS_CHARACTERS_PER_DAY`, `SEARCH_REQUESTS_PER_MINUTE`, `MAX_SEARCH_RESULTS`, `MAX_TEXT_BYTES`: bounded request and usage controls.
 
 The in-memory per-process quota is a guardrail, not billing-grade accounting. Deploy behind HTTPS and a trusted reverse proxy; use a persistent identity-aware rate limiter for a public multi-user service.
@@ -72,7 +72,7 @@ The in-memory per-process quota is a guardrail, not billing-grade accounting. De
 | Camera page scan + OCR | Implemented using system camera picker and ML Kit |
 | HTTPS reader-mode fetch | Implemented client-side |
 | Crossref / OpenAlex / Semantic Scholar / arXiv | Implemented in API |
-| Google Scholar / web search | SerpAPI/Tavily optional; Scholar browser fallback always available |
+| Google Scholar / web search | Browser search; no paid search connector required |
 | Android offline TTS, cloud TTS, searchable voices, previews | Implemented |
 | Voice prompt/design | Local profile prompt and compatible open-provider hook implemented |
 | Character-attributed local voices | Implemented for `Speaker: line` text |

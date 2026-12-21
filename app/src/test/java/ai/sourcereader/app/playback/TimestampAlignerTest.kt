@@ -30,5 +30,7 @@ class TimestampAlignerTest {
         val spans = TimestampAligner.alignWords(text, 10, alignment)
         assertEquals("Gold", spans.first().text)
         assertEquals(10, spans.first().startOffset)
+        assertEquals(0L, spans.first().startMs)
+        assertEquals(300L, spans.first().endMs)
     }
 }

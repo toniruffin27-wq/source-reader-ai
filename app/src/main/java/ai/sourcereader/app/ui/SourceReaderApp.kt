@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import ai.sourcereader.app.data.AudioCache
@@ -278,6 +279,7 @@ fun SourceReaderApp() {
                         DocumentCleaner.normalizeForSpeech(range.text, store.pronunciationRules()),
                         voiceId,
                         presetId,
+                        store.voiceDesignDescription(),
                     )
                     audioCache.getOrWrite(cacheKey, speech)
                 }
@@ -303,7 +305,12 @@ fun SourceReaderApp() {
                 busy = true
                 runCatching {
                     val voiceId = option.voiceId ?: option.id.removePrefix("preset:")
-                    val audio = cloudVoice.synthesize("Welcome back. Let us begin where you left off.", voiceId, option.presetId)
+                    val audio = cloudVoice.synthesize(
+                        "Welcome back. Let us begin where you left off.",
+                        voiceId,
+                        option.presetId,
+                        store.voiceDesignDescription(),
+                    )
                     val file = audioCache.getOrWrite("preview|$voiceId|${option.presetId.orEmpty()}", audio)
                     cloudAlignment = audio.alignment
                     cloudStart = cursor
@@ -520,7 +527,7 @@ fun SourceReaderApp() {
                             onStop = { stopPlayback() },
                             onSpeedChange = {
                                 speed = it
-                                mediaController?.setPlaybackSpeed(it)
+                                mediaController?.setPlaybackParameters(PlaybackParameters(it, 1f))
                             },
                             onSeek = { cursor = it; mediaController?.seekTo(0); localVoice.stop() },
                             onSkipSentence = { forward ->

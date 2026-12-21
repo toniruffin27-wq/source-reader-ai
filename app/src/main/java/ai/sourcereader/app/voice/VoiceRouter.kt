@@ -1,12 +1,13 @@
 package ai.sourcereader.app.voice
 
-import ai.sourcereader.app.model.PlaybackState
+import kotlinx.coroutines.CancellationException
 
 data class VoiceRouteRequest(
     val text: String,
     val preferredProviderId: String,
     val voiceId: String,
     val presetId: String? = null,
+    val voiceProfilePrompt: String? = null,
 )
 
 class VoiceRouter(private val providers: MutableMap<String, CloudSpeechProvider>) {
@@ -28,14 +29,16 @@ class VoiceRouter(private val providers: MutableMap<String, CloudSpeechProvider>
         val preferred = providers[request.preferredProviderId]
         if (preferred != null) {
             return try {
-                preferred.synthesize(request.text, request.voiceId, request.presetId)
-            } catch (_: Throwable) {
-                providers[fallbackProviderId]?.synthesize(request.text, request.voiceId, request.presetId)
-                    ?: throw IllegalStateException("No voice provider is available.")
+                preferred.synthesize(request.text, request.voiceId, request.presetId, request.voiceProfilePrompt)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (primaryFailure: Exception) {
+                if (fallbackProviderId == request.preferredProviderId) throw primaryFailure
+                providers[fallbackProviderId]?.synthesize(request.text, request.voiceId, request.presetId, request.voiceProfilePrompt)
+                    ?: throw primaryFailure
             }
         }
-        return providers[fallbackProviderId]?.synthesize(request.text, request.voiceId, request.presetId)
+        return providers[fallbackProviderId]?.synthesize(request.text, request.voiceId, request.presetId, request.voiceProfilePrompt)
             ?: throw IllegalStateException("No voice provider is available.")
     }
-
 }

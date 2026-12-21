@@ -1,13 +1,14 @@
 package ai.sourcereader.app.playback
 
 import ai.sourcereader.app.model.PlaybackState
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.session.MediaController
 import kotlin.math.roundToInt
 
 class PlayerController(private val controller: MediaController) {
     fun setSpeed(speed: Float): Float {
         val safe = speed.coerceIn(0.25f, 4f)
-        controller.setPlaybackSpeed(safe)
+        controller.setPlaybackParameters(PlaybackParameters(safe, 1f))
         return safe
     }
 

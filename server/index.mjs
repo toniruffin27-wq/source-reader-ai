@@ -235,51 +235,12 @@ async function arxivSearch(query, limit) {
   return parseArxiv(await response.text());
 }
 
-async function googleScholarSearch(query, limit) {
-  if (!process.env.SERPAPI_KEY) return [];
-  const url = new URL("https://serpapi.com/search.json");
-  url.searchParams.set("engine", "google_scholar");
-  url.searchParams.set("q", query);
-  url.searchParams.set("num", String(limit));
-  url.searchParams.set("api_key", process.env.SERPAPI_KEY);
-  const data = await providerJson(url);
-  return (data.organic_results || []).map((item) => ({
-    title: cleanText(item.title),
-    authors: cleanText(item.publication_info?.summary || ""),
-    published: String(item.year || ""),
-    abstract: cleanText(item.snippet),
-    url: item.link || "",
-    doi: "",
-    source: "Google Scholar",
-  }));
-}
-
-async function webSearch(query, limit) {
-  if (!process.env.TAVILY_API_KEY) return [];
-  const data = await providerJson("https://api.tavily.com/search", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ api_key: process.env.TAVILY_API_KEY, query, max_results: limit }),
-  });
-  return (data.results || []).map((item) => ({
-    title: cleanText(item.title),
-    authors: "",
-    published: "",
-    abstract: cleanText(item.content),
-    url: item.url || "",
-    doi: "",
-    source: "Web",
-  }));
-}
-
 async function searchAll(query, limit) {
   const providers = [
     ["Crossref", () => crossrefSearch(query, limit)],
     ["OpenAlex", () => openAlexSearch(query, limit)],
     ["Semantic Scholar", () => semanticScholarSearch(query, limit)],
     ["arXiv", () => arxivSearch(query, limit)],
-    ["Google Scholar", () => googleScholarSearch(query, limit)],
-    ["Web", () => webSearch(query, limit)],
   ];
   const settled = await Promise.allSettled(providers.map(([, search]) => search()));
   const results = [];
@@ -292,7 +253,7 @@ async function searchAll(query, limit) {
     title: "Open Google Scholar search results",
     authors: "",
     published: "",
-    abstract: "Google Scholar's public search page. Open it to browse results; structured results require SERPAPI_KEY.",
+    abstract: "Google Scholar's public search page. Open it to browse search results.",
     url: `https://scholar.google.com/scholar?q=${encodeURIComponent(query)}`,
     doi: "",
     source: "Google Scholar",
@@ -303,7 +264,7 @@ async function searchAll(query, limit) {
     const key = item.doi || item.url || `${item.title}|${item.source}`;
     if (!unique.has(key)) unique.set(key, item);
   }
-  return { results: [...unique.values()].slice(0, limit * providers.length), warnings };
+  return { results: [...unique.values()].slice(0, limit * providers.length + 1), warnings };
 }
 
 async function listOpenVoices() {
@@ -339,6 +300,7 @@ async function synthesizeOpenEndpoint(body, maxChars) {
       text,
       model_id: modelId,
       voice_id: voiceId,
+      voice_profile_prompt: String(body.voiceProfilePrompt || "").slice(0, 500) || undefined,
       voice_settings: preset ? {
         stability: preset?.stability ?? 0.45,
         similarity_boost: preset?.similarityBoost ?? 0.8,

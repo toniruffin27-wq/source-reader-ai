@@ -18,12 +18,21 @@ object DocumentCleaner {
             .replace(Regex("(?m)^[\\p{Zs} ]+|[\\p{Zs} ]+$"), "")
             .replace(Regex("(?m)\\n{3,}"), "\n\n")
 
+        val sourceLines = text.lineSequence().toList()
+        val repeatedHeaders = sourceLines
+            .filter { it.trim().length >= 8 }
+            .groupingBy { it.trim().lowercase(Locale.ROOT) }
+            .eachCount()
+            .filterValues { it >= 3 }
+            .keys
         val cleanedLines = mutableListOf<String>()
         var afterPageNumber = false
-        text.lineSequence().forEach { line ->
+        sourceLines.forEach { line ->
             if (pageNumber.matches(line)) {
                 while (cleanedLines.lastOrNull()?.isBlank() == true) cleanedLines.removeAt(cleanedLines.lastIndex)
                 afterPageNumber = true
+            } else if (line.trim().lowercase(Locale.ROOT) in repeatedHeaders) {
+                afterPageNumber = false
             } else if (afterPageNumber && line.isBlank()) {
                 Unit
             } else {

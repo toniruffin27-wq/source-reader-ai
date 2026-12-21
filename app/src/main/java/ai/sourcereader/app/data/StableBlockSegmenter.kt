@@ -2,6 +2,7 @@ package ai.sourcereader.app.data
 
 import ai.sourcereader.app.model.BlockKind
 import ai.sourcereader.app.model.DocumentBlock
+import java.util.UUID
 
 object StableBlockSegmenter {
     fun segment(text: String): List<DocumentBlock> {
@@ -18,12 +19,22 @@ object StableBlockSegmenter {
                 val kind = when {
                     heading != null -> BlockKind.HEADING
                     chapter != null -> BlockKind.HEADING
-                    Regex("^\\[[^]]+\\]\\s*$").matches(trimmed) -> BlockKind.FOOTNOTE
+                    Regex("^\\[\\d+\\]\\s+.+$").matches(trimmed) -> BlockKind.FOOTNOTE
                     Regex("^([^:]{1,40}):\\s+.+$").matches(trimmed) -> BlockKind.DIALOGUE
                     else -> BlockKind.PARAGRAPH
                 }
                 val level = heading?.let { trimmed.takeWhile { char -> char == '#' }.length } ?: 0
-                blocks += DocumentBlock(kind = kind, text = trimmed, startOffset = absoluteStart, endOffset = absoluteEnd, headingLevel = level)
+                val stableId = UUID.nameUUIDFromBytes(
+                    "$absoluteStart:$absoluteEnd:$kind:$trimmed".toByteArray(Charsets.UTF_8),
+                ).toString()
+                blocks += DocumentBlock(
+                    id = stableId,
+                    kind = kind,
+                    text = trimmed,
+                    startOffset = absoluteStart,
+                    endOffset = absoluteEnd,
+                    headingLevel = level,
+                )
             }
             start = absoluteEnd
         }
