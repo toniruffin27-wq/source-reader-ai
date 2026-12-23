@@ -19,7 +19,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -246,7 +246,7 @@ internal fun ReaderScreen(
             TextButton(onClick = onNote) { Text("Add note") }
             TextButton(onClick = { showCharacters = true }) { Text("Character voices") }
         }
-        Divider()
+        HorizontalDivider()
         SelectionContainer {
             val annotatedText = buildAnnotatedString {
                 append(document.text)
@@ -350,11 +350,11 @@ internal fun SettingsScreen(
             singleLine = true,
         )
         Button(onClick = { onSaveBackend(url, token) }, modifier = Modifier.padding(top = 6.dp)) { Text("Save API settings") }
-        Divider(Modifier.padding(vertical = 12.dp))
+        HorizontalDivider(Modifier.padding(vertical = 12.dp))
         SettingSwitch("High contrast", "Increase foreground/background contrast.", highContrast, onContrast)
         SettingSwitch("Dyslexia-friendly spacing", "Use wider letter spacing and comfortable line height.", dyslexiaFriendly, onDyslexia)
         SettingSwitch("Remove numeric citation markers", "Optional import cleanup for bracketed references like [12].", removeCitations, onRemoveCitations)
-        Divider(Modifier.padding(vertical = 12.dp))
+        HorizontalDivider(Modifier.padding(vertical = 12.dp))
         Text("Pronunciation dictionary", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Text("One alias per line, written as word=pronunciation. Rules are stored on this device.")
         OutlinedTextField(
@@ -373,7 +373,7 @@ internal fun SettingsScreen(
             },
             modifier = Modifier.padding(top = 6.dp),
         ) { Text("Save dictionary") }
-        Divider(Modifier.padding(vertical = 12.dp))
+        HorizontalDivider(Modifier.padding(vertical = 12.dp))
         Text("Voice design", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Text("Describe warmth, cadence, register, accent, emotional range, and room presence. The profile is stored locally and can be used by compatible open endpoints.")
         OutlinedTextField(
