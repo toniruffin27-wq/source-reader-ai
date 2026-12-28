@@ -6,7 +6,9 @@ A tablet-first Android app that reads anything aloud with expressive neural voic
 
 ## Install
 
-Each successful [Actions run](../../actions/workflows/android.yml) has a `source-ai-reader-apks` artifact.
+On the device, open the [latest release](../../releases/latest) and tap `source-ai-reader.apk`. If Android says it is not compatible, use `source-ai-reader-universal.apk`.
+
+Pushing a tag such as `v1.0.0` builds, tests and publishes a release. Every [Actions run](../../actions/workflows/android.yml) also keeps all four builds in a zip:
 
 | File | For |
 |---|---|

@@ -3,6 +3,7 @@ name: Android
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -47,3 +48,24 @@ jobs:
           path: |
             app/build/screenshots
             app/build/reports/tests
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build-test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: source-ai-reader-apks
+          path: apks
+      - name: Publish APKs as plain downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mv apks/app-arm64-v8a-release.apk source-ai-reader.apk
+          mv apks/app-universal-release.apk source-ai-reader-universal.apk
+          gh release create "$GITHUB_REF_NAME" source-ai-reader.apk source-ai-reader-universal.apk \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "Source A.I Reader ${GITHUB_REF_NAME#v}" \
+            --notes "Most tablets and phones need source-ai-reader.apk. If Android says it is not compatible, use source-ai-reader-universal.apk. If an earlier version is installed and Android refuses the update, uninstall it first; that erases its library."
