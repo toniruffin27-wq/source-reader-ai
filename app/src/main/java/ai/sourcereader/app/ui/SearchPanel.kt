@@ -1,6 +1,7 @@
 package ai.sourcereader.app.ui
 
 import ai.sourcereader.app.R
+import ai.sourcereader.app.voice.SignatureVoices
 import ai.sourcereader.app.model.DocumentRecord
 import ai.sourcereader.app.research.FullText
 import ai.sourcereader.app.research.ResearchResult
@@ -47,14 +48,14 @@ fun ColumnScope.SearchPanel(model: AppViewModel) {
     FlowRow(Modifier.padding(vertical = 14.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
         model.connectors.forEach { name -> GoldChip(name, name in state.enabled, { model.toggleConnector(name) }) }
     }
-    if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(bottom = 10.dp), color = Sunset.Gold, trackColor = Sunset.Obsidian)
+    if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(bottom = 10.dp), color = Rose.Bronze, trackColor = Rose.Dust)
     val outcome = state.outcome
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (outcome == null && !state.busy) item {
             EmptyNote("Search open research", "Results come straight from open scholarly indexes. Where the full text is free it is fetched, cleaned and queued. Otherwise the abstract is. The citation is always kept.")
         }
         if (outcome != null && outcome.problems.isNotEmpty()) item {
-            Text(outcome.problems.entries.joinToString("\n") { "${it.key}: ${it.value}" }, style = Type.Small, color = Sunset.Alarm)
+            Text(outcome.problems.entries.joinToString("\n") { "${it.key}: ${it.value}" }, style = Type.Small, color = Rose.Alarm)
         }
         if (outcome != null && outcome.results.isEmpty()) item { EmptyNote("Nothing found", "Try fewer or broader words, or turn on more sources.") }
         items(outcome?.results.orEmpty(), key = { "${it.citation.connector}|${it.title}|${it.citation.doi}" }) { result ->
@@ -72,10 +73,10 @@ private fun ResultCard(result: ResearchResult, fetching: Boolean, queued: Boolea
         Text(result.title, style = Type.Subheading.copy(fontFamily = Type.Literata))
         Text(
             listOf(result.citation.authors.take(3).joinToString(", ") + if (result.citation.authors.size > 3) " and others" else "", result.citation.year, result.citation.venue).filter(String::isNotBlank).joinToString(" · "),
-            Modifier.padding(top = 4.dp), style = Type.Small, color = LocalPalette.current.sand, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            Modifier.padding(top = 4.dp), style = Type.Small, color = LocalPalette.current.sand,
         )
-        Text("${result.fullText.label} · ${result.connectors.joinToString(", ")}", Modifier.padding(top = 2.dp), style = Type.Small, color = if (result.fullText <= FullText.WEB) Sunset.Bronze else LocalPalette.current.sand)
-        if (result.abstract.isNotBlank()) Text(result.abstract, Modifier.padding(top = 8.dp), style = Type.Body.copy(fontSize = Type.Small.fontSize * 1.06f), maxLines = if (open) 40 else 3, overflow = TextOverflow.Ellipsis)
+        Text("${result.fullText.label} · ${result.connectors.joinToString(", ")}", Modifier.padding(top = 2.dp), style = Type.Small, color = if (result.fullText <= FullText.WEB) Rose.Bronze else LocalPalette.current.sand)
+        if (result.abstract.isNotBlank()) Text(result.abstract, Modifier.padding(top = 8.dp), style = Type.Body.copy(fontSize = Type.Small.fontSize * 1.06f), maxLines = if (open) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
         FlowRow(Modifier.padding(top = 12.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
             GoldButton(
                 if (fetching) "Fetching…" else if (queued) "Queued" else "Queue to listen", { model.queueResult(result, false) },
@@ -94,6 +95,15 @@ fun ColumnScope.QueuePanel(model: AppViewModel) {
     val player by model.player.state.collectAsStateWithLifecycle()
     val documents = queue.documentIds.mapNotNull { id -> records.firstOrNull { it.id == id } }
     ToggleRow("Play the next one automatically", "When a document finishes, the one below it starts.", queue.autoAdvance, model::setAutoAdvance)
+    val catalog by model.router.catalog.collectAsStateWithLifecycle()
+    val settings by model.settings.collectAsStateWithLifecycle()
+    FlowRow(Modifier.padding(vertical = 6.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
+        Text("Narrator", Modifier.align(Alignment.CenterVertically), style = Type.Subheading)
+        SignatureVoices.ids.mapNotNull { id -> catalog.firstOrNull { it.id == id } }.forEach { voice ->
+            GoldChip(voice.name, settings.narratorId == voice.id, { model.chooseNarrator(voice, null) }, icon = R.drawable.ic_voices)
+        }
+        if (settings.narratorId !in SignatureVoices.ids) catalog.firstOrNull { it.id == settings.narratorId }?.let { GoldChip(it.name, true, { model.sheet(null); model.show(Screen.VOICES) }, icon = R.drawable.ic_voices) }
+    }
     if (documents.isNotEmpty()) Row(Modifier.padding(vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         GoldButton("Play from the top", { model.playQueue() }, icon = R.drawable.ic_play, compact = true)
         Text("${listeningTime(documents.sumOf { it.wordCount })} in all", style = Type.Small, color = LocalPalette.current.sand)
@@ -117,8 +127,11 @@ private fun QueueRow(record: DocumentRecord, index: Int, count: Int, current: Bo
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             GoldIconButton(R.drawable.ic_play, "Play ${record.title}", { model.openDocument(record.id, play = true) }, size = 42.dp, finish = if (current) Finish.POLISHED else Finish.BURNISHED)
             Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
-                Text(record.title, style = Type.Subheading, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(if (current) "Playing now" else listeningTime(record.wordCount, 1 - (record.playback?.progress ?: 0f)), style = Type.Small, color = if (current) Sunset.Bronze else LocalPalette.current.sand)
+                Text(record.title, style = Type.Subheading)
+                Text(if (current) "Playing now" else listeningTime(record.wordCount, 1 - (record.playback?.progress ?: 0f)), style = Type.Small, color = if (current) Rose.Bronze else LocalPalette.current.sand)
+                val settings by model.settings.collectAsStateWithLifecycle()
+                val catalog by model.router.catalog.collectAsStateWithLifecycle()
+                catalog.firstOrNull { it.id == (record.narratorId ?: settings.narratorId) }?.let { Text("Read by ${it.name}", style = Type.Small, color = LocalPalette.current.sand) }
             }
             GoldIconButton(R.drawable.ic_up, "Move ${record.title} up", { model.moveInQueue(record.id, -1) }, size = 38.dp, enabled = index > 0)
             GoldIconButton(R.drawable.ic_down, "Move ${record.title} down", { model.moveInQueue(record.id, 1) }, size = 38.dp, enabled = index < count - 1)

@@ -3,7 +3,6 @@ package ai.sourcereader.app.ui
 import ai.sourcereader.app.R
 import ai.sourcereader.app.model.DocumentRecord
 import ai.sourcereader.app.model.SourceKind
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,7 +59,7 @@ fun LibraryScreen(model: AppViewModel, breadth: Breadth, actions: ImportActions)
             Sort.LENGTH -> list.sortedByDescending { it.wordCount }
         }
     }
-    val edge = if (breadth == Breadth.COMPACT) 18.dp else 32.dp
+    val edge = if (breadth == Breadth.COMPACT) 12.dp else 24.dp
     LazyVerticalGrid(GridCells.Adaptive(262.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(edge, 24.dp), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
@@ -68,7 +67,7 @@ fun LibraryScreen(model: AppViewModel, breadth: Breadth, actions: ImportActions)
                     GoldButton("Add file", actions.file, icon = R.drawable.ic_plus, compact = true)
                     GoldButton("Web page", actions.link, icon = R.drawable.ic_link, finish = Finish.BURNISHED, compact = true)
                 }
-                if (records.isNotEmpty()) {
+                if (records.isNotEmpty()) GlassCard(Modifier.fillMaxWidth(), padding = 16.dp, spacing = 12.dp) {
                     FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Arrangement.spacedBy(12.dp)) {
                         GoldField(query, { query = it }, "Search your library", Modifier.widthIn(max = 420.dp), "Title, author or text")
                         GoldSegments(Sort.entries.map { it to it.label }, sort, { sort = it }, Modifier.padding(top = 24.dp))
@@ -84,7 +83,7 @@ fun LibraryScreen(model: AppViewModel, breadth: Breadth, actions: ImportActions)
         items(shown, key = { it.id }) { record -> DocumentCard(record, model, Modifier.animateItem()) { inspecting = record.id } }
         if (shown.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
             if (records.isEmpty()) EmptyNote("Add your first document", "Bring in a PDF, book, article or photo and it will be cleaned up for listening.") {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     GoldButton("Open a file", actions.file, icon = R.drawable.ic_file)
                     GoldButton("Research", actions.research, icon = R.drawable.ic_search, finish = Finish.BURNISHED)
                 }
@@ -101,13 +100,13 @@ fun LibraryScreen(model: AppViewModel, breadth: Breadth, actions: ImportActions)
 
 @Composable
 private fun DocumentCard(record: DocumentRecord, model: AppViewModel, modifier: Modifier, onDetails: () -> Unit) {
-    GlassCard(modifier.fillMaxWidth(), corner = 22.dp, onClick = { model.openDocument(record.id) }, padding = 0.dp) {
-        Cover(record, Modifier.fillMaxWidth().height(128.dp))
-        Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
-            Text(record.title, style = Type.Subheading.copy(fontFamily = Type.Literata, fontSize = 17.sp, lineHeight = 22.sp), minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    GlassCard(modifier.fillMaxWidth(), onClick = { model.openDocument(record.id) }, padding = 8.dp) {
+        Cover(record, Modifier.fillMaxWidth().height(120.dp))
+        Column(Modifier.padding(10.dp), Arrangement.spacedBy(8.dp)) {
+            Text(record.title, style = Type.Subheading.copy(fontFamily = Type.Literata, fontSize = 17.sp, lineHeight = 22.sp), minLines = 2)
             Text(
                 listOfNotNull(record.citation?.authors?.firstOrNull()?.let { if (record.citation.authors.size > 1) "$it and others" else it }, listeningTime(record.wordCount)).joinToString(" · "),
-                style = Type.Small, color = LocalPalette.current.sand, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = Type.Small, color = LocalPalette.current.sand,
             )
             GoldProgress(record.playback?.progress ?: 0f, "Read", Modifier.fillMaxWidth())
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
@@ -120,41 +119,38 @@ private fun DocumentCard(record: DocumentRecord, model: AppViewModel, modifier: 
     }
 }
 
-/** A faceted sunset drawn from the document's id, so every title is recognisable at a glance. */
+/** An engraved geometric seal drawn from the document's id, so every title is recognisable at a glance. */
 @Composable
 fun Cover(record: DocumentRecord, modifier: Modifier) {
     val seed = record.id.hashCode()
     Box(
-        modifier.clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).drawWithCache {
+        modifier.clip(RoundedCornerShape(16.dp)).drawWithCache {
             val random = kotlin.random.Random(seed)
-            val hues = listOf(Sunset.Magenta, Sunset.Crimson, Sunset.Copper, Sunset.Wine, Color(0xFF35245F), Color(0xFF4F1D4F))
-            val first = hues[random.nextInt(hues.size)]
-            val second = (hues - first)[random.nextInt(hues.size - 1)]
-            val horizon = size.height * (0.5f + random.nextFloat() * 0.2f)
-            val peaks = (0..4).map { Offset(size.width * it / 4f, horizon - random.nextFloat() * size.height * 0.34f) }
-            val facets = peaks.zipWithNext().flatMap { (a, b) ->
-                val foot = Offset((a.x + b.x) / 2, size.height)
-                listOf(Path().apply { moveTo(a.x, a.y); lineTo(b.x, b.y); lineTo(foot.x, foot.y); close() } to random.nextFloat())
+            val sides = 5 + random.nextInt(4)
+            val turn = random.nextFloat() * 6.28f
+            val centre = Offset(size.width * (0.55f + random.nextFloat() * 0.2f), size.height * 0.55f)
+            val radius = size.height * 0.62f
+            val points = (0 until sides).map { i ->
+                val a = turn + i * 2 * Math.PI / sides
+                Offset(centre.x + (radius * Math.cos(a)).toFloat(), centre.y + (radius * Math.sin(a)).toFloat())
             }
-            val ridge = Path().apply {
-                moveTo(peaks[0].x, peaks[0].y)
-                peaks.drop(1).forEach { lineTo(it.x, it.y) }
+            val seal = Path().apply {
+                points.forEachIndexed { i, p -> points.drop(i + 1).forEach { q -> moveTo(p.x, p.y); lineTo(q.x, q.y) } }
             }
-            val sun = Offset(size.width * (0.25f + random.nextFloat() * 0.5f), horizon - size.height * 0.12f)
             onDrawBehind {
-                drawRect(Brush.verticalGradient(listOf(Sunset.Indigo, first, Sunset.Ember)))
-                drawCircle(Brush.radialGradient(listOf(Sunset.Champagne, Sunset.Ember.copy(alpha = 0.5f), Color.Transparent), sun, size.height * 0.55f), size.height * 0.55f, sun)
-                drawCircle(Sunset.Champagne, size.height * 0.13f, sun)
-                drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.35f to Color.Transparent, 1f to Sunset.Obsidian.copy(alpha = 0.9f)))
-                facets.forEach { (path, tone) -> drawPath(path, Brush.verticalGradient(listOf(second.copy(alpha = 0.95f), Sunset.Obsidian), startY = horizon - size.height * 0.3f), alpha = 0.7f + 0.3f * tone) }
-                drawPath(ridge, Metal.Rim, style = Stroke(1.4.dp.toPx()))
+                stamp(Stamp.RECESSED, 16.dp.toPx())
+                drawCircle(Brush.radialGradient(listOf(Rose.Specular.copy(alpha = 0.7f), Color.Transparent), centre, radius * 1.3f), radius * 1.3f, centre)
+                drawCircle(Rose.Antique.copy(alpha = 0.6f), radius, centre, style = Stroke(1.4.dp.toPx()))
+                drawCircle(Rose.Antique.copy(alpha = 0.4f), radius * 1.12f, centre, style = Stroke(1.dp.toPx()))
+                points.forEach { drawCircle(Rose.Antique.copy(alpha = 0.35f), radius * 0.3f, it, style = Stroke(1.dp.toPx())) }
+                drawPath(seal, Rose.Bronze.copy(alpha = 0.55f), style = Stroke(1.2.dp.toPx()))
             }
         },
         Alignment.TopStart,
     ) {
         Text(
-            record.source.label, Modifier.padding(12.dp).background(Color(0xCCF6E4D4), RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 4.dp),
-            style = Type.Small.copy(fontSize = 12.sp), color = Sunset.Ink,
+            record.source.label, Modifier.padding(10.dp).stamped(Stamp.PRESSED, 12.dp).padding(horizontal = 10.dp, vertical = 4.dp),
+            style = Type.Small.copy(fontSize = 12.sp), color = Rose.Ink,
         )
     }
 }

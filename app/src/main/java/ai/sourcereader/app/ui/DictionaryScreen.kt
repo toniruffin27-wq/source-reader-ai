@@ -26,7 +26,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
@@ -41,7 +40,7 @@ fun DictionaryScreen(model: AppViewModel, breadth: Breadth) {
     var isNew by remember { mutableStateOf(false) }
     val entries: List<Pair<PronunciationRule, DocumentRecord?>> = settings.rules.map { it to null } + records.flatMap { record -> record.rules.map { it to record } }
     val shown = entries.filter { (rule, _) -> query.isBlank() || rule.pattern.contains(query, true) || rule.replacement.contains(query, true) }.sortedBy { it.first.pattern.lowercase() }
-    val edge = if (breadth == Breadth.COMPACT) 18.dp else 32.dp
+    val edge = if (breadth == Breadth.COMPACT) 12.dp else 24.dp
 
     LazyVerticalGrid(GridCells.Adaptive(320.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(edge, 24.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -60,9 +59,9 @@ fun DictionaryScreen(model: AppViewModel, breadth: Breadth) {
             GlassCard(Modifier.fillMaxWidth().animateItem(), corner = 20.dp, padding = 15.dp) {
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(rule.pattern, style = Type.Subheading, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(rule.replacement.ifBlank { "Spelled out" }, color = Sunset.Bronze, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${rule.kind.label} · ${record?.let { "Only in ${it.title}" } ?: "Everywhere"}", style = Type.Small, color = LocalPalette.current.sand, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(rule.pattern, style = Type.Subheading)
+                        Text(rule.replacement.ifBlank { "Spelled out" }, color = Rose.Bronze)
+                        Text("${rule.kind.label} · ${record?.let { "Only in ${it.title}" } ?: "Everywhere"}", style = Type.Small, color = LocalPalette.current.sand)
                     }
                     GoldSwitch(rule.enabled, { model.saveRule(rule.copy(enabled = it), record?.id) }, "Use ${rule.pattern}")
                 }
@@ -98,9 +97,9 @@ private fun Bench(model: AppViewModel, open: DocumentRecord?) {
             if (voice != null) AuditionButton(voice, audition) { model.auditions.toggle(voice, settings.prosody, spoken) }
             Column(Modifier.weight(1f)) {
                 Text("The narrator will say", style = Type.Small, color = LocalPalette.current.sand)
-                Text(spoken.ifBlank { "Nothing" }, style = Type.Body.copy(fontFamily = Type.Literata), color = Sunset.Bronze)
+                Text(spoken.ifBlank { "Nothing" }, style = Type.Body.copy(fontFamily = Type.Literata), color = Rose.Bronze)
             }
         }
-        audition.problem?.let { Text(it, color = Sunset.Alarm, style = Type.Small) }
+        audition.problem?.let { Text(it, color = Rose.Alarm, style = Type.Small) }
     }
 }

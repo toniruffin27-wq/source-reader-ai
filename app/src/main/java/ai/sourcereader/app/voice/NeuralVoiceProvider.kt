@@ -1,12 +1,16 @@
 package ai.sourcereader.app.voice
 
+import ai.sourcereader.app.audio.Dsp
 import ai.sourcereader.app.audio.Pcm
+import ai.sourcereader.app.audio.Wav
 import ai.sourcereader.app.model.VoiceProfile
+import com.k2fsa.sherpa.onnx.GenerationConfig
 import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsKittenModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsPocketModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -23,6 +27,7 @@ class NeuralVoiceProvider(private val packs: VoicePackManager) : VoiceProvider {
 
     /** Most recently used last. Two engines cover a narrator and a cast from different packs. */
     private val engines = LinkedHashMap<String, OfflineTts>(4, 0.75f, true)
+    private val references = mutableMapOf<Int, Pcm>()
 
     /** The bundled pack counts as installed from the start; speaking simply waits for it to unpack. */
     override suspend fun catalog(): List<VoiceProfile> = VoicePacks.all.flatMap { it.profiles(it.bundled || packs.isInstalled(it)) }
@@ -37,9 +42,27 @@ class NeuralVoiceProvider(private val packs: VoicePackManager) : VoiceProvider {
             }
             val speaker = request.voice.id.substringAfterLast('/').toInt()
             val engine = engine(pack)
+            if (pack.family == ModelFamily.POCKET) return@withLock SpeechResult(clone(engine, speaker, request))
             val audio = engine.generate(request.text, speaker, request.rate.coerceIn(0.5f, 2f))
             SpeechResult(Pcm(audio.samples, audio.sampleRate))
         }
+    }
+
+    private fun clone(engine: OfflineTts, speaker: Int, request: SpeechRequest): Pcm {
+        val reference = references.getOrPut(speaker) { Wav.read(packs.asset(SignatureVoices.reference(speaker))) }
+        val text = SignatureVoices.prepare(request.text)
+        var best: Pcm? = null
+        for (attempt in 0 until 3) {
+            val config = GenerationConfig(
+                referenceAudio = reference.samples, referenceSampleRate = reference.rate, numSteps = 5,
+                extra = mapOf("temperature" to "0.3", "seed" to (11 + attempt * 7 + speaker).toString(), "max_frames" to SignatureVoices.maxFrames(text).toString(), "max_reference_audio_len" to "12"),
+            )
+            val audio = engine.generateWithConfig(text, config)
+            val pcm = Pcm(audio.samples, audio.sampleRate)
+            if (SignatureVoices.plausible(text, pcm)) return Dsp.stretch(pcm, request.rate.coerceIn(0.7f, 1.4f))
+            if (best == null && pcm.samples.isNotEmpty()) best = pcm
+        }
+        return best?.let { Dsp.stretch(it, request.rate.coerceIn(0.7f, 1.4f)) } ?: throw VoiceUnavailable("${request.voice.name} could not speak that.")
     }
 
     suspend fun unload(pack: VoicePack) = lock.withLock { engines.remove(pack.id)?.release() }
@@ -58,6 +81,13 @@ class NeuralVoiceProvider(private val packs: VoicePackManager) : VoiceProvider {
         val config = when (pack.family) {
             ModelFamily.KITTEN -> OfflineTtsModelConfig(kitten = OfflineTtsKittenModelConfig(model, "$directory/voices.bin", tokens, phonemes, 1f), numThreads = threads)
             ModelFamily.KOKORO -> OfflineTtsModelConfig(kokoro = OfflineTtsKokoroModelConfig(model = model, voices = "$directory/voices.bin", tokens = tokens, dataDir = phonemes), numThreads = threads)
+            ModelFamily.POCKET -> OfflineTtsModelConfig(
+                pocket = OfflineTtsPocketModelConfig(
+                    lmFlow = "$directory/lm_flow.int8.onnx", lmMain = "$directory/lm_main.int8.onnx", encoder = "$directory/encoder.onnx", decoder = "$directory/decoder.int8.onnx",
+                    textConditioner = "$directory/text_conditioner.onnx", vocabJson = "$directory/vocab.json", tokenScoresJson = "$directory/token_scores.json", voiceEmbeddingCacheCapacity = 4,
+                ),
+                numThreads = threads,
+            )
             ModelFamily.PIPER -> OfflineTtsModelConfig(vits = OfflineTtsVitsModelConfig(model = model, tokens = tokens, dataDir = phonemes), numThreads = threads)
         }
         return try {

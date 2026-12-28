@@ -32,7 +32,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun SettingsScreen(model: AppViewModel, breadth: Breadth) {
     val settings by model.settings.collectAsStateWithLifecycle()
-    val edge = if (breadth == Breadth.COMPACT) 18.dp else 32.dp
+    val edge = if (breadth == Breadth.COMPACT) 12.dp else 24.dp
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(edge, 24.dp), Arrangement.spacedBy(20.dp)) {
         ScreenTitle("Settings", "Everything is unlocked. Nothing here needs an account.")
         val left: @Composable ColumnScope.() -> Unit = {
@@ -43,6 +43,10 @@ fun SettingsScreen(model: AppViewModel, breadth: Breadth) {
             GlassCard(Modifier.fillMaxWidth(), spacing = 9.dp) { Delivery(model, settings) }
             GlassCard(Modifier.fillMaxWidth(), spacing = 9.dp) { Storage(model, settings) }
             GlassCard(Modifier.fillMaxWidth(), spacing = 9.dp) { Research(model, settings) }
+            GlassCard(Modifier.fillMaxWidth(), spacing = 9.dp) {
+                SectionTitle("App lock", detail = "The app asks for your PIN when it opens and after a minute away.")
+                GoldButton("Lock now", { model.unlocked = false }, Modifier.padding(top = 6.dp), icon = R.drawable.ic_close, finish = Finish.BURNISHED, compact = true)
+            }
             GlassCard(Modifier.fillMaxWidth(), spacing = 9.dp) { About() }
         }
         if (breadth == Breadth.WIDE) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(20.dp)) {
@@ -111,7 +115,7 @@ private fun About() {
     Text("Source AI Reader ${BuildConfig.VERSION_NAME}", Modifier.padding(top = 6.dp))
     Text(
         "Your library, notes and audio stay on this tablet. The app connects only when you open a link, search, download a voice, or use a server you added.\n\n" +
-            "Speech runs on sherpa-onnx with the open KittenTTS, Kokoro and Piper voices. Type is set in Great Vibes, Grenze Gotisch, Literata, Hanken Grotesk, Atkinson Hyperlegible and OpenDyslexic. Icons are from Phosphor.",
+            "Speech runs on sherpa-onnx with the open KittenTTS, Kokoro, Piper and Pocket TTS (Kyutai, CC BY 4.0) voices. MUI and ZAY are synthetic voices designed with Qwen3-TTS. Type is set in Allura, Literata, Hanken Grotesk, Atkinson Hyperlegible and OpenDyslexic. Icons are from Phosphor.",
         Modifier.padding(top = 6.dp), style = Type.Small, color = LocalPalette.current.sand,
     )
 }

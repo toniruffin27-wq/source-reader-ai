@@ -48,7 +48,7 @@ class SessionPlayer(private val controller: PlayerController, private val artwor
             .setPlaybackParameters(PlaybackParameters(now.speed))
         if (now.documentId == null) return builder.setPlaybackState(STATE_IDLE).build()
         val chapter = controller.open.value?.content?.chapters?.getOrNull(now.chapterIndex)?.title
-        val metadata = MediaMetadata.Builder().setTitle(now.title).setArtist(now.author.ifBlank { chapter }).setAlbumTitle(chapter)
+        val metadata = MediaMetadata.Builder().setTitle(now.title).setArtist(listOf(now.author.ifBlank { chapter.orEmpty() }, now.narrator.takeIf(String::isNotBlank)?.let { "Read by $it" }.orEmpty()).filter(String::isNotBlank).joinToString(" · ")).setAlbumTitle(chapter)
             .setArtworkData(artwork, MediaMetadata.PICTURE_TYPE_FRONT_COVER).setMediaType(MediaMetadata.MEDIA_TYPE_AUDIO_BOOK).build()
         val item = MediaItemData.Builder(now.documentId).setMediaItem(MediaItem.Builder().setMediaId(now.documentId).setMediaMetadata(metadata).build())
             .setMediaMetadata(metadata).setDurationUs(now.totalMs.coerceAtLeast(1) * 1000).setIsSeekable(true).build()

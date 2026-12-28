@@ -41,6 +41,8 @@ class VoicePackManager(private val context: Context) {
 
     fun isInstalled(pack: VoicePack) = directory(pack).isDirectory
 
+    fun asset(path: String): ByteArray = context.assets.open(path).use { it.readBytes() }
+
     /**
      * The speech runtime ends the whole process when a model file is short or missing, so every pack
      * is checked against the sizes recorded at install before it is loaded.

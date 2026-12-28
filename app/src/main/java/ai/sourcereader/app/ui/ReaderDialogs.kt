@@ -42,7 +42,7 @@ fun VoicePicker(model: AppViewModel, title: String, selected: String, onDismiss:
         action()
     }
     val terms = query.lowercase().split(' ').filter(String::isNotBlank)
-    val shown = catalog.filter { voice -> voice.installed && terms.all { it in voice.searchText } }.sortedBy { if (it.id == selected) 0 else if (it.id in settings.favoriteVoices) 1 else 2 }
+    val shown = catalog.filter { voice -> voice.installed && terms.all { it in voice.searchText } }.sortedBy { if (it.id == selected) 0 else if (it.id in ai.sourcereader.app.voice.SignatureVoices.ids) 1 else if (it.id in settings.favoriteVoices) 2 else 3 }
     GoldDialog(title, { leave(onDismiss) }, actions = {
         if (onReset != null) GoldButton("Same as narrator", { leave(onReset) }, finish = Finish.BURNISHED)
         GoldButton("More voices", {
@@ -52,7 +52,7 @@ fun VoicePicker(model: AppViewModel, title: String, selected: String, onDismiss:
         GoldButton("Close", { leave(onDismiss) })
     }) {
         GoldField(query, { query = it }, "Search voices", placeholder = "warm, deep, British, measured…")
-        audition.problem?.let { Text(it, color = Sunset.Alarm, style = Type.Small) }
+        audition.problem?.let { Text(it, color = Rose.Alarm, style = Type.Small) }
         if (shown.isEmpty()) Text("No installed voice matches that.")
         shown.take(60).forEach { voice ->
             GlassCard(Modifier.fillMaxWidth(), corner = 18.dp, padding = 11.dp, onClick = { leave { onChoose(voice) } }) {
@@ -60,7 +60,7 @@ fun VoicePicker(model: AppViewModel, title: String, selected: String, onDismiss:
                     AuditionButton(voice, audition) { model.auditions.toggle(voice, settings.prosody) }
                     Column(Modifier.weight(1f)) {
                         Text(voice.name, style = Type.Subheading)
-                        Text(describe(voice), style = Type.Small, color = LocalPalette.current.sand, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(describe(voice), style = Type.Small, color = LocalPalette.current.sand)
                     }
                     GoldButton(if (voice.id == selected) "Selected" else "Use", { leave { onChoose(voice) } }, finish = if (voice.id == selected) Finish.POLISHED else Finish.BURNISHED, compact = true)
                 }
@@ -193,7 +193,7 @@ fun RuleDialog(initial: PronunciationRule, documentId: String?, model: AppViewMo
                 GoldIconButton(R.drawable.ic_play, "Hear it", { voice?.let { model.auditions.toggle(it, settings.prosody, rule.replacement.ifBlank { rule.pattern.toList().joinToString(" ") }) } }, size = 38.dp, enabled = voice != null && rule.kind != RuleKind.REGEX && rule.pattern.isNotBlank())
             },
         )
-        problem?.let { Text(it, color = Sunset.Alarm, style = Type.Small) }
+        problem?.let { Text(it, color = Rose.Alarm, style = Type.Small) }
         if (documentId != null) GoldSegments(listOf(RuleScope.GLOBAL to "Everywhere", RuleScope.DOCUMENT to "Only this document"), rule.scope, { rule = rule.copy(scope = it) }, Modifier.padding(top = 4.dp))
     }
 }

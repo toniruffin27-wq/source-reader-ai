@@ -38,7 +38,7 @@ class InterfaceTest {
     @Before
     fun waitForLibrary() {
         compose.onNodeWithContentDescription("Password").performTextInput("0110")
-        compose.onNodeWithText("Unlock").performClick()
+        compose.onNodeWithText("UNLOCK").performClick()
         compose.waitUntil(20_000) { graph.library.records.value.isNotEmpty() }
         compose.waitUntil(20_000) { graph.router.catalog.value.any { it.name == "MUI" } && graph.router.catalog.value.any { it.name == "ZAY" } }
     }
@@ -62,6 +62,28 @@ class InterfaceTest {
     }
 
     private fun tap(label: String) = compose.onNodeWithContentDescription(label).performClick()
+
+    @Test
+    fun theLockRefusesAWrongPin() {
+        compose.runOnUiThread { compose.activity.model.unlocked = false }
+        compose.onNodeWithText("Enter your password").assertIsDisplayed()
+        picture("lock")
+        compose.onNodeWithContentDescription("Password").performTextInput("1234")
+        compose.onNodeWithText("UNLOCK").performClick()
+        compose.onNodeWithText("That password is not right.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Password").performTextInput("0110")
+        compose.onNodeWithText("UNLOCK").performClick()
+        compose.onNodeWithText("Listen now").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h1280dp-port-xhdpi")
+    fun portraitTabletHome() {
+        compose.onNodeWithText("PDF, EPUB, Documents").assertIsDisplayed()
+        picture("portrait-home")
+        compose.runOnUiThread { compose.activity.model.unlocked = false }
+        picture("portrait-lock")
+    }
 
     @Test
     fun homeShowsTheNameAndEveryWayIn() {

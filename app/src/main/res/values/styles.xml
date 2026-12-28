@@ -1,8 +1,8 @@
 <resources>
-    <style name="Theme.SourceReader" parent="android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/obsidian</item>
+    <style name="Theme.SourceReader" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/champagne</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:colorAccent">@color/gold</item>
+        <item name="android:colorAccent">@color/bronze</item>
     </style>
 </resources>

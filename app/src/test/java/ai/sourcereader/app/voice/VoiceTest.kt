@@ -123,6 +123,22 @@ class VoiceTest {
     }
 
     @Test
+    fun muiAndZayAreSeparateBuiltInVoices() {
+        val mui = catalog.single { it.id == SignatureVoices.MUI }
+        val zay = catalog.single { it.id == SignatureVoices.ZAY }
+        assertEquals("MUI" to Register.MASCULINE, mui.name to mui.register)
+        assertEquals("ZAY" to Register.FEMININE, zay.name to zay.register)
+        assertTrue(VoicePacks.signature.bundled)
+        assertEquals("Chapter One.", SignatureVoices.prepare("Chapter One"))
+        assertEquals("\"Go.\"", SignatureVoices.prepare("“Go.”"))
+        assertTrue(SignatureVoices.plausible("Hello there.", Pcm(FloatArray(24_000), 24_000)))
+        assertTrue(!SignatureVoices.plausible("No.", Pcm(FloatArray(24_000 * 10), 24_000)))
+        val duet = AutoCast.duet(listOf(CharacterMapping("Mira", register = Register.FEMININE), CharacterMapping("Jonah", register = Register.MASCULINE)), SignatureVoices.MUI).associateBy { it.name }
+        assertEquals(SignatureVoices.ZAY, duet.getValue("Mira").voiceId)
+        assertEquals(SignatureVoices.MUI, duet.getValue("Jonah").voiceId)
+    }
+
+    @Test
     fun catalogueIsCompleteAndSearchable() {
         assertEquals(catalog.size, catalog.map { it.id }.distinct().size)
         assertTrue(catalog.all { it.accent.isNotBlank() && it.timbre.isNotBlank() && it.pace.isNotBlank() && it.language.isNotBlank() && it.emotionalRange.isNotBlank() })

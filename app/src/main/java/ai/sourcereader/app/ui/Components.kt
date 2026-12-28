@@ -84,7 +84,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -93,7 +92,7 @@ import androidx.compose.ui.window.DialogProperties
 
 enum class Finish { POLISHED, BURNISHED }
 
-/** Bevelled gold: drop shadow, metal body, moving specular sheen, bright upper rim and dark lower rim. */
+/** A pressable stamped control. Disabled controls keep full-strength ink on a flatter plate. */
 @Composable
 private fun Modifier.metal(finish: Finish, interaction: MutableInteractionSource, enabled: Boolean, corner: Dp? = null): Modifier {
     val pressed by interaction.collectIsPressedAsState()
@@ -104,38 +103,51 @@ private fun Modifier.metal(finish: Finish, interaction: MutableInteractionSource
     val lift by animateFloatAsState(if (hovered) 1f else 0f, if (still) snap() else tween(160), label = "hover")
     return this
         .graphicsLayer {
-            val scale = 1f - 0.045f * press
+            val scale = 1f - 0.04f * press
             scaleX = scale
             scaleY = scale
-            alpha = if (enabled) 1f else 0.42f
         }
         .drawWithCache {
-            val radius = CornerRadius(corner?.toPx() ?: (size.minDimension / 2))
-            val rim = 1.25.dp.toPx()
+            val radius = corner?.toPx() ?: (size.minDimension / 2)
+            val r = CornerRadius(radius.coerceAtMost(size.minDimension / 2))
             val sheen = Brush.linearGradient(
-                0f to Color.Transparent, 0.42f to Color.White.copy(alpha = if (finish == Finish.POLISHED) 0.34f else 0.16f), 0.5f to Color.Transparent, 1f to Color.Transparent,
+                0f to Color.Transparent, 0.42f to Color.White.copy(alpha = if (finish == Finish.POLISHED) 0.32f else 0.18f), 0.5f to Color.Transparent, 1f to Color.Transparent,
                 start = Offset(0f, size.height), end = Offset(size.width * 0.75f, 0f),
             )
-            val body = if (finish == Finish.POLISHED) Metal.Polished else Metal.Burnished
             onDrawBehind {
-                val depth = 3.dp.toPx() * (1 - press)
-                for (i in 3 downTo 1) drawRoundRect(Color(0xFF05020A).copy(alpha = 0.17f), Offset(-i * 0.6f, depth * i / 1.6f), Size(size.width + i * 1.2f, size.height + i * 0.4f), radius)
-                if (lift > 0f) drawRoundRect(Sunset.Gold.copy(alpha = 0.2f * lift), Offset(-4.dp.toPx(), -4.dp.toPx()), Size(size.width + 8.dp.toPx(), size.height + 8.dp.toPx()), CornerRadius(radius.x + 4.dp.toPx()))
-                drawRoundRect(body, cornerRadius = radius)
-                drawRoundRect(sheen, cornerRadius = radius)
-                if (lift > 0f) drawRoundRect(Color.White.copy(alpha = 0.12f * lift), cornerRadius = radius)
-                if (press > 0f) drawRoundRect(Brush.verticalGradient(0f to Sunset.Umber.copy(alpha = (0.42f * press).coerceIn(0f, 1f)), 1f to Color.Transparent), cornerRadius = radius)
-                drawRoundRect(Metal.Rim, Offset(rim / 2, rim / 2), Size(size.width - rim, size.height - rim), CornerRadius(radius.x - rim / 2), style = Stroke(rim))
-                if (focused) drawRoundRect(Sunset.Specular, Offset(-3.dp.toPx(), -3.dp.toPx()), Size(size.width + 6.dp.toPx(), size.height + 6.dp.toPx()), CornerRadius(radius.x + 3.dp.toPx()), style = Stroke(2.dp.toPx()))
+                if (!enabled) {
+                    stamp(Stamp.PRESSED, radius, depth = 0.3f)
+                    drawRoundRect(Rose.Blush.copy(alpha = 0.35f), cornerRadius = r)
+                    return@onDrawBehind
+                }
+                if (lift > 0f) drawRoundRect(Rose.Specular.copy(alpha = 0.35f * lift), Offset(-3.dp.toPx(), -3.dp.toPx()), Size(size.width + 6.dp.toPx(), size.height + 6.dp.toPx()), CornerRadius(r.x + 3.dp.toPx()))
+                stamp(if (finish == Finish.POLISHED) Stamp.RAISED else Stamp.PRESSED, radius, depth = (1 - press).coerceIn(0f, 1f))
+                drawRoundRect(sheen, cornerRadius = r)
+                if (lift > 0f) drawRoundRect(Color.White.copy(alpha = 0.14f * lift), cornerRadius = r)
+                if (press > 0f) drawRoundRect(Brush.verticalGradient(0f to Rose.Umber.copy(alpha = (0.22f * press).coerceIn(0f, 1f)), 1f to Color.Transparent), cornerRadius = r)
+                if (focused) drawRoundRect(Rose.Ink, Offset(-3.dp.toPx(), -3.dp.toPx()), Size(size.width + 6.dp.toPx(), size.height + 6.dp.toPx()), CornerRadius(r.x + 3.dp.toPx()), style = Stroke(2.dp.toPx()))
             }
         }
 }
 
-private fun inkFor(finish: Finish) = Sunset.Ink
+private fun inkFor(enabled: Boolean) = if (enabled) Rose.Ink else Rose.Muted
+
+/** Marks the chosen option with a dark bronze outline. */
+private fun Modifier.chosen(on: Boolean, corner: Dp? = null): Modifier = if (!on) this else drawWithCache {
+    val radius = corner?.toPx() ?: (size.minDimension / 2)
+    val width = 2.dp.toPx()
+    onDrawWithContent {
+        drawContent()
+        drawRoundRect(Rose.Bronze, Offset(width / 2, width / 2), Size(size.width - width, size.height - width), CornerRadius(radius - width / 2), style = Stroke(width))
+    }
+}
+
+/** Soft lift under script lettering. */
+val WordShadow = androidx.compose.ui.graphics.Shadow(Color(0x99FFF4EA), Offset(0f, -1.5f), 2f)
 
 @Composable
 fun GoldButton(
-    text: String, onClick: () -> Unit, modifier: Modifier = Modifier, @DrawableRes icon: Int? = null, finish: Finish = Finish.POLISHED, enabled: Boolean = true, compact: Boolean = false,
+    text: String, onClick: () -> Unit, modifier: Modifier = Modifier, @DrawableRes icon: Int? = null, finish: Finish = Finish.POLISHED, enabled: Boolean = true, compact: Boolean = false, large: Boolean = false,
 ) {
     val interaction = remember { MutableInteractionSource() }
     Row(
@@ -143,8 +155,8 @@ fun GoldButton(
             .heightIn(min = if (compact) 40.dp else 50.dp).padding(horizontal = if (compact) 15.dp else 22.dp, vertical = 8.dp),
         Arrangement.spacedBy(if (compact) 7.dp else 10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
     ) {
-        if (icon != null) Icon(painterResource(icon), null, Modifier.size(if (compact) 18.dp else 21.dp), inkFor(finish))
-        Text(text, style = if (compact) Type.Control.copy(fontSize = Type.Small.fontSize) else Type.Control, color = inkFor(finish), maxLines = 2)
+        if (icon != null) Icon(painterResource(icon), null, Modifier.size(if (compact) 18.dp else 21.dp), inkFor(enabled))
+        Text(text, style = if (compact) Type.Control.copy(fontSize = Type.Small.fontSize) else if (large) Type.Control.copy(fontSize = Type.Heading.fontSize * 0.9f, lineHeight = Type.Heading.lineHeight) else Type.Control, color = inkFor(enabled))
     }
 }
 
@@ -152,20 +164,20 @@ fun GoldButton(
 @Composable
 fun StatusLabel(text: String, modifier: Modifier = Modifier) {
     Row(modifier.heightIn(min = 40.dp).padding(horizontal = 4.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
-        Icon(painterResource(ai.sourcereader.app.R.drawable.ic_check), null, Modifier.size(17.dp), Sunset.Gold)
-        Text(text, style = Type.Small.copy(fontWeight = Type.Control.fontWeight), color = Sunset.Ink)
+        Icon(painterResource(ai.sourcereader.app.R.drawable.ic_check), null, Modifier.size(17.dp), Rose.Ink)
+        Text(text, style = Type.Small.copy(fontWeight = Type.Control.fontWeight), color = Rose.Ink)
     }
 }
 
 @Composable
 fun GoldIconButton(
-    @DrawableRes icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 46.dp, finish: Finish = Finish.BURNISHED, enabled: Boolean = true,
+    @DrawableRes icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 46.dp, finish: Finish = Finish.BURNISHED, enabled: Boolean = true, round: Boolean = false, selected: Boolean = false,
 ) {
     val interaction = remember { MutableInteractionSource() }
     Box(
-        modifier.size(size).metal(finish, interaction, enabled).clickable(interaction, null, enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = label },
+        modifier.size(size).metal(finish, interaction, enabled, if (round) null else size * 0.3f).chosen(selected, if (round) null else size * 0.3f).clickable(interaction, null, enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = label },
         Alignment.Center,
-    ) { Icon(painterResource(icon), null, Modifier.size(size * 0.48f), inkFor(finish)) }
+    ) { Icon(painterResource(icon), null, Modifier.size(size * 0.48f), inkFor(enabled)) }
 }
 
 @Composable
@@ -173,28 +185,28 @@ fun GoldChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Mod
     val interaction = remember { MutableInteractionSource() }
     val finish = if (selected) Finish.POLISHED else Finish.BURNISHED
     Row(
-        modifier.metal(finish, interaction, true).selectable(selected, interaction, null, role = Role.Checkbox, onClick = onClick).heightIn(min = 38.dp).padding(horizontal = 15.dp, vertical = 6.dp),
+        modifier.metal(finish, interaction, true).chosen(selected).selectable(selected, interaction, null, role = Role.Checkbox, onClick = onClick).heightIn(min = 38.dp).padding(horizontal = 15.dp, vertical = 6.dp),
         Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
     ) {
-        if (icon != null) Icon(painterResource(icon), null, Modifier.size(16.dp), inkFor(finish))
-        Text(text, style = Type.Small.copy(fontWeight = Type.Control.fontWeight), color = inkFor(finish), maxLines = 1)
+        if (icon != null) Icon(painterResource(icon), null, Modifier.size(16.dp), inkFor(true))
+        Text(text, style = Type.Small.copy(fontWeight = Type.Control.fontWeight), color = inkFor(true))
     }
 }
 
 @Composable
 fun <T> GoldSegments(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
     FlowRow(
-        modifier.background(Color(0x66F6E0D0), RoundedCornerShape(26.dp)).border(1.dp, LocalPalette.current.hairline, RoundedCornerShape(26.dp)).padding(5.dp),
+        modifier.stamped(Stamp.RECESSED, 24.dp).padding(6.dp),
         Arrangement.spacedBy(5.dp), Arrangement.spacedBy(5.dp),
     ) {
         options.forEach { (value, label) ->
             val interaction = remember { MutableInteractionSource() }
             val active = value == selected
             Box(
-                Modifier.metal(if (active) Finish.POLISHED else Finish.BURNISHED, interaction, true).selectable(active, interaction, null, role = Role.Tab) { onSelect(value) }
+                Modifier.metal(if (active) Finish.POLISHED else Finish.BURNISHED, interaction, true).chosen(active).selectable(active, interaction, null, role = Role.Tab) { onSelect(value) }
                     .heightIn(min = 38.dp).padding(horizontal = 17.dp, vertical = 8.dp),
                 Alignment.Center,
-            ) { Text(label, style = Type.Small.copy(fontWeight = Type.Control.fontWeight), color = inkFor(if (active) Finish.POLISHED else Finish.BURNISHED), maxLines = 1) }
+            ) { Text(label, style = Type.Small.copy(fontWeight = Type.Control.fontWeight), color = inkFor(true)) }
         }
     }
 }
@@ -208,18 +220,16 @@ fun GoldSwitch(checked: Boolean, onChange: (Boolean) -> Unit, label: String, mod
         Alignment.CenterStart,
     ) {
         Box(
-            Modifier.size(62.dp, 34.dp).background(Brush.horizontalGradient(listOf(Color(0xFFE8C8B4), Color(0xFFD4A090))), CircleShape)
-                .drawWithCache {
-                    onDrawWithContent {
-                        drawRoundRect(Metal.Burnished, cornerRadius = CornerRadius(size.height / 2), alpha = 0.25f)
-                        drawRoundRect(Brush.horizontalGradient(listOf(Sunset.Antique, Sunset.Gold)), cornerRadius = CornerRadius(size.height / 2), alpha = travel.coerceIn(0f, 1f))
-                        drawRoundRect(Metal.Rim, cornerRadius = CornerRadius(size.height / 2), style = Stroke(1.4.dp.toPx()))
-                        drawContent()
-                    }
-                },
+            Modifier.size(62.dp, 34.dp).drawWithCache {
+                val r = CornerRadius(size.height / 2)
+                onDrawBehind {
+                    stamp(Stamp.RECESSED, size.height / 2)
+                    drawRoundRect(Metal.Fill, cornerRadius = r, alpha = travel.coerceIn(0f, 1f) * 0.85f)
+                }
+            },
         )
         Box(Modifier.offset { IntOffset((4.dp.toPx() + 28.dp.toPx() * travel).toInt(), 0) }.size(26.dp).metal(if (checked) Finish.POLISHED else Finish.BURNISHED, interaction, true), Alignment.Center) {
-            if (checked) Icon(painterResource(ai.sourcereader.app.R.drawable.ic_check), null, Modifier.size(14.dp), Sunset.Ink)
+            if (checked) Icon(painterResource(ai.sourcereader.app.R.drawable.ic_check), null, Modifier.size(14.dp), Rose.Ink)
         }
     }
 }
@@ -245,7 +255,7 @@ fun GoldSlider(
                     scaleY = 1f + 0.16f * grow
                 }.metal(Finish.POLISHED, interaction, enabled),
                 Alignment.Center,
-            ) { Box(Modifier.size(8.dp).background(Sunset.Bronze, CircleShape)) }
+            ) { Box(Modifier.size(8.dp).background(Rose.Ink, CircleShape)) }
         },
         track = { state ->
             val span = state.valueRange.endInclusive - state.valueRange.start
@@ -260,9 +270,9 @@ private fun Modifier.groove(fraction: Float) = drawWithCache { grooveDrawing(fra
 
 private fun CacheDrawScope.grooveDrawing(fraction: Float) = onDrawBehind {
     val radius = CornerRadius(size.height / 2)
-    drawRoundRect(Color(0xFFE8CDB8), cornerRadius = radius)
-    drawRoundRect(Sunset.Antique.copy(alpha = 0.55f), cornerRadius = radius, style = Stroke(1.dp.toPx()))
-    if (fraction > 0f) drawRoundRect(Brush.horizontalGradient(listOf(Sunset.Copper, Sunset.Gold, Sunset.Champagne), endX = (size.width * fraction).coerceAtLeast(1f)), size = Size(size.width * fraction.coerceIn(0f, 1f), size.height), cornerRadius = radius)
+    drawRoundRect(Rose.Dust, cornerRadius = radius)
+    drawRoundRect(Metal.Edge.copy(alpha = 0.6f), cornerRadius = radius, style = Stroke(1.dp.toPx()))
+    if (fraction > 0f) drawRoundRect(Metal.Fill, size = Size(size.width * fraction.coerceIn(0f, 1f), size.height), cornerRadius = radius)
 }
 
 @Composable
@@ -277,20 +287,17 @@ fun LabelledSlider(
     Column(modifier) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Text(title, style = Type.Subheading.copy(fontSize = Type.Body.fontSize))
-            Text(readout, style = Type.Small, color = Sunset.Bronze)
+            Text(readout, style = Type.Small.copy(fontWeight = Type.Control.fontWeight), color = Rose.Ink)
         }
         GoldSlider(value, onChange, title, range = range, readout = readout, onFinished = onFinished)
     }
 }
 
 @Composable
-fun GlassCard(modifier: Modifier = Modifier, corner: Dp = 24.dp, onClick: (() -> Unit)? = null, padding: Dp = 20.dp, spacing: Dp = 0.dp, content: @Composable ColumnScope.() -> Unit) {
-    val palette = LocalPalette.current
-    val shape = RoundedCornerShape(corner)
+fun GlassCard(modifier: Modifier = Modifier, corner: Dp = Metal.Corner, onClick: (() -> Unit)? = null, padding: Dp = 20.dp, spacing: Dp = 0.dp, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.clip(shape).background(Brush.verticalGradient(listOf(palette.glassTop, palette.glassBottom)), shape)
-            .border(1.dp, Brush.linearGradient(listOf(Sunset.Champagne.copy(alpha = if (palette.highContrast) 1f else 0.62f), palette.hairline, Sunset.Bronze.copy(alpha = 0.35f), palette.hairline)), shape)
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+        modifier.stamped(Stamp.PLATE, corner)
+            .then(if (onClick != null) Modifier.clip(RoundedCornerShape(corner)).clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(padding),
         Arrangement.spacedBy(spacing), content = content,
     )
@@ -298,7 +305,7 @@ fun GlassCard(modifier: Modifier = Modifier, corner: Dp = 24.dp, onClick: (() ->
 
 @Composable
 fun GoldText(text: String, style: TextStyle, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) {
-    Text(text, modifier, style = style.copy(brush = Metal.Lettering), maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+    Text(text, modifier, style = style.copy(brush = if (style.fontFamily == Type.Script) Metal.Hero else Metal.Lettering, shadow = if (style.fontFamily == Type.Script) WordShadow else null), maxLines = maxLines)
 }
 
 @Composable
@@ -306,7 +313,7 @@ fun ScreenTitle(text: String, summary: String, modifier: Modifier = Modifier, ac
     FlowRow(modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(12.dp)) {
         Column(Modifier.widthIn(max = 620.dp)) {
             GoldText(text, Type.Title, Modifier.semantics { heading() })
-            Text(summary, color = LocalPalette.current.sand)
+            Text(summary, color = LocalPalette.current.ivory)
         }
         Row(Modifier.padding(top = 4.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically, actions)
     }
@@ -340,7 +347,7 @@ fun GoldField(
     keyboard: KeyboardOptions = KeyboardOptions.Default, onDone: (() -> Unit)? = null, trailing: @Composable (() -> Unit)? = null,
 ) = FieldFrame(label, modifier, minHeight, value.isEmpty(), placeholder, singleLine, trailing) { interaction, focus ->
     BasicTextField(
-        value, onChange, focus.fillMaxWidth().semantics { contentDescription = label }, textStyle = Type.Body.copy(color = LocalPalette.current.ivory), singleLine = singleLine, cursorBrush = SolidColor(Sunset.Bronze),
+        value, onChange, focus.fillMaxWidth().semantics { contentDescription = label }, textStyle = Type.Body.copy(color = LocalPalette.current.ivory), singleLine = singleLine, cursorBrush = SolidColor(Rose.Ink),
         visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None, keyboardOptions = keyboard, keyboardActions = KeyboardActions { onDone?.invoke() }, interactionSource = interaction,
     )
 }
@@ -352,7 +359,7 @@ fun GoldEditor(value: TextFieldValue, onChange: (TextFieldValue) -> Unit, label:
         BasicTextField(
             value, onChange, focus.fillMaxWidth().heightIn(max = maxHeight).semantics { contentDescription = label },
             textStyle = Type.Body.copy(color = LocalPalette.current.ivory, fontFamily = Type.Literata, fontSize = Type.Heading.fontSize * 0.86f, lineHeight = Type.Heading.lineHeight * 1.05f),
-            cursorBrush = SolidColor(Sunset.Bronze), interactionSource = interaction,
+            cursorBrush = SolidColor(Rose.Ink), interactionSource = interaction,
         )
     }
 
@@ -366,14 +373,14 @@ private fun FieldFrame(
     Column(modifier) {
         Text(label, Modifier.padding(start = 6.dp, bottom = 6.dp), style = Type.Small, color = LocalPalette.current.sand)
         Row(
-            Modifier.fillMaxWidth().heightIn(min = minHeight).background(Color(0xE6FFF8F2), RoundedCornerShape(20.dp))
-                .border(if (focused) 2.dp else 1.dp, if (focused) Metal.Rim else SolidColor(LocalPalette.current.hairline), RoundedCornerShape(20.dp))
+            Modifier.fillMaxWidth().heightIn(min = minHeight).stamped(Stamp.RECESSED, 18.dp)
+                .then(if (focused) Modifier.border(2.dp, Rose.Bronze, RoundedCornerShape(18.dp)) else Modifier)
                 // The whole frame is the target, not just the line of text inside it.
                 .pointerInput(Unit) { detectTapGestures { requester.requestFocus() } }.padding(horizontal = 17.dp, vertical = 12.dp),
             Arrangement.spacedBy(10.dp), if (singleLine) Alignment.CenterVertically else Alignment.Top,
         ) {
             Box(Modifier.weight(1f), if (singleLine) Alignment.CenterStart else Alignment.TopStart) {
-                if (empty) Text(placeholder, color = LocalPalette.current.sand.copy(alpha = 0.82f), maxLines = if (singleLine) 1 else 4, overflow = TextOverflow.Ellipsis)
+                if (empty) Text(placeholder, color = LocalPalette.current.sand)
                 input(interaction, Modifier.focusRequester(requester))
             }
             trailing?.invoke()
@@ -385,8 +392,7 @@ private fun FieldFrame(
 fun GoldDialog(title: String, onDismiss: () -> Unit, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            modifier.padding(20.dp).imePadding().widthIn(max = 600.dp).fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFFF8EBDD), Color(0xFFF0D4C0))), RoundedCornerShape(28.dp))
-                .border(1.dp, Metal.Rim, RoundedCornerShape(28.dp)).padding(24.dp),
+            modifier.padding(20.dp).imePadding().widthIn(max = 600.dp).fillMaxWidth().stamped(Stamp.PLATE, opaque = true).padding(24.dp),
             Arrangement.spacedBy(16.dp),
         ) {
             GoldText(title, Type.Heading.copy(fontSize = Type.Heading.fontSize * 1.15f), Modifier.semantics { heading() })
@@ -401,7 +407,7 @@ fun GoldDialog(title: String, onDismiss: () -> Unit, modifier: Modifier = Modifi
 fun SideSheet(visible: Boolean, onDismiss: () -> Unit, title: String, wide: Boolean, content: @Composable ColumnScope.() -> Unit) {
     val still = LocalReduceMotion.current
     AnimatedVisibility(visible, enter = fadeIn(if (still) snap() else tween(180)), exit = fadeOut(if (still) snap() else tween(180))) {
-        Box(Modifier.fillMaxSize().background(Color(0x66C47852)).pointerInput(Unit) { detectTapGestures { onDismiss() } })
+        Box(Modifier.fillMaxSize().background(Rose.Umber.copy(alpha = 0.35f)).pointerInput(Unit) { detectTapGestures { onDismiss() } })
     }
     Box(Modifier.fillMaxSize(), if (wide) Alignment.CenterEnd else Alignment.BottomCenter) {
         val move = if (still) snap<IntOffset>() else spring(0.86f, Spring.StiffnessMediumLow, IntOffset(1, 1))
@@ -410,14 +416,13 @@ fun SideSheet(visible: Boolean, onDismiss: () -> Unit, title: String, wide: Bool
             enter = if (wide) slideInHorizontally(move) { it } else slideInVertically(move) { it },
             exit = if (wide) slideOutHorizontally(move) { it } else slideOutVertically(move) { it },
         ) {
-            val shape = if (wide) RoundedCornerShape(topStart = 30.dp, bottomStart = 30.dp) else RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
             Column(
                 (if (wide) Modifier.fillMaxHeight().width(560.dp) else Modifier.fillMaxWidth().fillMaxHeight(0.93f))
-                    .background(Brush.verticalGradient(listOf(Color(0xF2F8EBDD), Color(0xF2F0D4C0), Color(0xF2E8C4AE))), shape).border(1.dp, Metal.Rim, shape)
-                    .pointerInput(Unit) { detectTapGestures { } }.systemBarsPadding().imePadding().padding(start = 24.dp, end = 24.dp, top = 20.dp),
+                    .systemBarsPadding().imePadding().padding(10.dp).stamped(Stamp.PLATE, opaque = true)
+                    .pointerInput(Unit) { detectTapGestures { } }.padding(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 8.dp),
             ) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    GoldText(title, Type.Title.copy(fontSize = Type.Title.fontSize * 0.86f), Modifier.semantics { heading() })
+                    GoldText(title, Type.Title.copy(fontSize = Type.Title.fontSize * 0.86f), Modifier.weight(1f).semantics { heading() })
                     GoldIconButton(ai.sourcereader.app.R.drawable.ic_close, "Close $title", onDismiss)
                 }
                 Spacer(Modifier.height(12.dp))

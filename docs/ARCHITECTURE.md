@@ -1,4 +1,4 @@
-# Source A.I Reader architecture
+# Source AI Reader architecture
 
 One Android app does everything on the device. The network is used only to open a link, search, download a voice, or reach a server the reader added.
 
@@ -88,9 +88,11 @@ app/src/main/java/ai/sourcereader/app/
   audio/             PCM and WAV, signal processing, aligner, encoder and decoder
   playback/          Renderer, timeline, player, media service, export, auditions
   data/              Library, settings, audio cache, HTTP
-  ui/                Theme tokens, gold components, screens
+  ui/                Rose-gold tokens, wallpaper, lock screen, components, screens
+app/src/main/assets/voices/      Reference recordings for MUI and ZAY
 app/src/main/assets/auditions/   A recorded sample of every catalogue voice
-assets/source-ai-reader-icon.svg The icon master
+assets/reference/                The icon, lock screen and home page references
+assets/source-ai-reader-icon.png The emblem
 server/                          Optional voice bridge
 tools/                           Icon generator, audition recorder, alignment checker
 ```
@@ -152,6 +154,10 @@ The optional language model receives numbered blocks and returns numbers. It has
 
 When a voice fails, the router tries one matching offline voice from each module, preferring the same language and register. A server that fails twice rests for 45 seconds. The reader sees which voice stood in and why.
 
+### MUI and ZAY
+
+`SignatureVoices` defines the two built-in narrators. Their reference recordings were designed from a written description with Qwen3-TTS VoiceDesign, in separate runs, and are not recordings of real people. Pocket TTS, bundled in the APK, clones each one on the device. `NeuralVoiceProvider` caps the length of each generation, retries with another seed when the result is implausibly short or long, and applies speed afterwards. If cloning fails, the router falls back to another offline voice. `AutoCast.duet` casts a whole document with only these two.
+
 ### Aligner
 
 Engine timings are used when they exist. Otherwise `TimestampAligner` finds pauses in the audio, matches them to phrase boundaries with dynamic programming, and lays words between them by estimated spoken length. `MappedText` remembers where each spoken character came from, so a respelled word still lights up the original on the page.
@@ -192,12 +198,11 @@ Tokens are in [`ui/Theme.kt`](../app/src/main/java/ai/sourcereader/app/ui/Theme.
 
 | Role | Tokens |
 |---|---|
-| Night | Obsidian `#0D0613`, Plum `#1D0C26`, Indigo `#14112F` |
-| Dusk | Wine `#43142F`, Magenta `#7B2A5C`, Crimson `#9B3237`, Copper `#C0592F`, Ember `#E38A3C` |
-| Metal | Specular `#FFFAE6`, Champagne `#F6DFA6`, Gold `#DDAE55`, Antique `#B27D33`, Bronze `#7D4E20` |
-| Text | Ivory `#F9EFDD`, Sand `#D3BDA2` |
+| Wallpaper | Champagne `#E2C581`, Peach `#F0CAA6`, Copper `#DC936A`, Terracotta `#B6592E` |
+| Metal | Specular `#FFF6EF`, Blush `#F8E2D5`, Petal `#EFCFBE`, Dust `#DDAF9C`, Metal `#C98F7C`, Antique `#A86C5A`, Bronze `#7A4334` |
+| Text | Ink `#3E1B12`, Muted `#5E3125` |
 
-Polished gold marks the main action or current choice; burnished gold marks everything else. Grenze Gotisch is used for the name and screen titles, Literata for headings and reading, Hanken Grotesk for controls. All artwork is vector. `tools/make_icon.py` draws the icon once and writes both the SVG and the Android versions.
+Every rail, card, field and control is drawn by `stamp` in `ui/Theme.kt`, which layers an ambient shadow, the rose-gold body, brushed vertical grain, a bevel and specular trim. A dark bronze outline marks the current choice. `ui/Wallpaper.kt` draws the fixed champagne-to-terracotta field with its mineral speckles and sacred geometry. Allura is used for the name and screen titles, Literata for headings and reading, Hanken Grotesk for controls. `tools/make_icon.py` cuts the emblem from the reference and writes the Android icon layers.
 
 ## Tests
 

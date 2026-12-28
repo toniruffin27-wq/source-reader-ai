@@ -108,7 +108,7 @@ class VoiceRouter(
     }
 
     private fun fallbacks(requested: VoiceProfile?): List<VoiceProfile> {
-        val offline = catalog.value.filter { it.offline && it.installed && !it.isDesigned && it.id != requested?.id && it.id != requested?.baseVoiceId }
+        val offline = catalog.value.filter { it.offline && it.installed && !it.isDesigned && it.id != requested?.id && it.id != requested?.baseVoiceId && it.packId != SignatureVoices.PACK }
         val language = requested?.language?.substringBefore('-') ?: "en"
         val register = requested?.register ?: Register.NEUTRAL
         return offline.groupBy { it.providerId }.values.mapNotNull { voices ->
