@@ -41,12 +41,21 @@ class ResearchTest {
     @Test
     fun duplicatesMergeKeepingFullTextAndCitation() {
         val sparse = ResearchResult("Attention Is All You Need", Citation(listOf("A. V."), "2017", "NeurIPS", "10.5/z", "https://doi", "Crossref"), "", FullText.NONE)
-        val rich = ResearchResult("Attention is all you need.", Citation(emptyList(), "", "", "", "https://arxiv.org/abs/1", "arXiv"), "The abstract.", FullText.PDF, "https://arxiv.org/pdf/1")
+        val rich = ResearchResult("Attention is all you need.", Citation(listOf("Ashish V."), "", "", "", "https://arxiv.org/abs/1", "arXiv"), "The abstract.", FullText.PDF, "https://arxiv.org/pdf/1")
         val merged = ResearchSearch.merge(listOf(listOf(sparse), listOf(rich))).single()
         assertEquals(FullText.PDF, merged.fullText)
         assertEquals("The abstract.", merged.abstract)
         assertEquals("NeurIPS", merged.citation.venue)
         assertEquals(listOf("Crossref", "arXiv"), merged.connectors)
+    }
+
+    @Test
+    fun differentWorksWithTheSameTitleStayApart() {
+        val chapter = ResearchResult("Attention", Citation(listOf("Richard Schmidt"), "2001", "Cambridge", "10.1/a", "https://doi", "OpenAlex"), "The chapter.", FullText.NONE)
+        val encyclopedia = ResearchResult("Attention", Citation(emptyList(), "", "Wikipedia", "", "https://en.wikipedia.org/wiki/Attention", "Wikipedia"), "The entry.", FullText.WEB, "https://en.wikipedia.org/wiki/Attention")
+        val merged = ResearchSearch.merge(listOf(listOf(chapter), listOf(encyclopedia)))
+        assertEquals(listOf("10.1/a", ""), merged.map { it.citation.doi })
+        assertEquals(FullText.NONE, merged.first().fullText)
     }
 
     @Test

@@ -66,24 +66,33 @@ class ResearchSearch(private val connectors: List<ResearchConnector>) {
     }
 
     companion object {
-        /** Interleaves by rank, then folds duplicates together keeping the fullest version of each paper. */
+        /**
+         * Interleaves by rank, then folds duplicates together keeping the fullest version of each paper.
+         * A shared title is not enough: an encyclopedia entry called "Attention" must never be read under the citation of a chapter called "Attention".
+         */
         fun merge(lists: List<List<ResearchResult>>): List<ResearchResult> {
-            val merged = linkedMapOf<String, ResearchResult>()
-            val aliases = mutableMapOf<String, String>()
+            val merged = mutableListOf<ResearchResult>()
             for (rank in 0 until (lists.maxOfOrNull { it.size } ?: 0)) {
                 for (list in lists) {
                     val item = list.getOrNull(rank) ?: continue
                     if (item.title.isBlank()) continue
-                    val titleKey = "t:" + item.title.lowercase().filter(Char::isLetterOrDigit).take(90)
-                    val doiKey = item.citation.doi.takeIf(String::isNotBlank)?.let { "d:" + it.lowercase() }
-                    val key = doiKey?.let(aliases::get) ?: aliases[titleKey] ?: titleKey
-                    aliases[titleKey] = key
-                    if (doiKey != null) aliases[doiKey] = key
-                    merged[key] = merged[key]?.let { combine(it, item) } ?: item
+                    val same = merged.indexOfFirst { sameWork(it, item) }
+                    if (same < 0) merged += item else merged[same] = combine(merged[same], item)
                 }
             }
-            return merged.values.toList()
+            return merged
         }
+
+        private fun sameWork(a: ResearchResult, b: ResearchResult): Boolean {
+            if (a.citation.doi.isNotBlank() && a.citation.doi.equals(b.citation.doi, ignoreCase = true)) return true
+            return titleKey(a) == titleKey(b) && surnames(a).any(surnames(b)::contains)
+        }
+
+        private fun titleKey(item: ResearchResult) = item.title.lowercase().filter(Char::isLetterOrDigit)
+
+        private fun surnames(item: ResearchResult) = item.citation.authors.map { name ->
+            (if (',' in name) name.substringBefore(',') else name.trim().substringAfterLast(' ')).trim().lowercase()
+        }.filter(String::isNotEmpty).toSet()
 
         private fun combine(a: ResearchResult, b: ResearchResult): ResearchResult {
             val best = if (b.fullText.ordinal < a.fullText.ordinal) b else a
@@ -148,7 +157,10 @@ class OpenAlexConnector(private val key: () -> String) : ResearchConnector {
 class CrossrefConnector : ResearchConnector {
     override val name = "Crossref"
 
-    override suspend fun search(query: String, limit: Int) = parse(Http.json("https://api.crossref.org/works?query.bibliographic=${Http.encode(query)}&rows=$limit"))
+    /** Crossref also registers single figures, grants and peer reviews. Only things people read are wanted. */
+    private val readable = listOf("journal-article", "proceedings-article", "posted-content", "book-chapter", "book", "monograph", "reference-entry", "report", "dissertation").joinToString(",") { "type:$it" }
+
+    override suspend fun search(query: String, limit: Int) = parse(Http.json("https://api.crossref.org/works?query.bibliographic=${Http.encode(query)}&rows=$limit&filter=$readable"))
 
     fun parse(response: JsonElement): List<ResearchResult> = response.obj("message").arr("items").map { item ->
         val date = item.obj("published") ?: item.obj("issued") ?: item.obj("created")
