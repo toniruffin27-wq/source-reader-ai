@@ -18,10 +18,20 @@ class MainActivity : ComponentActivity() {
     internal val model: AppViewModel by viewModels { viewModelFactory { initializer { AppViewModel(application) } } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0))
+        enableEdgeToEdge(SystemBarStyle.light(0, 0), SystemBarStyle.light(0, 0))
         super.onCreate(savedInstanceState)
         setContent { SourceReaderScreen(model) }
         if (savedInstanceState == null) receive(intent)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        model.returned()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) model.left()
     }
 
     override fun onNewIntent(intent: Intent) {

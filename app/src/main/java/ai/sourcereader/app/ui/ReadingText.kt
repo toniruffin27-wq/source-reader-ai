@@ -103,32 +103,32 @@ fun ReadingText(
                 val rects = lineRects(result, local(annotation.start), local(annotation.end))
                 when (annotation.kind) {
                     AnnotationKind.HIGHLIGHT -> rects.forEach { wash(it, tintColor(annotation.tint).copy(alpha = 0.36f)) }
-                    AnnotationKind.NOTE -> rects.forEach { drawRect(Color(0xFFF2B8D0), Offset(it.left, it.bottom - 3.dp.toPx()), Size(it.width, 2.dp.toPx())) }
-                    AnnotationKind.CLIP -> rects.forEach { drawRect(Sunset.Ember, Offset(it.left, it.bottom - 3.dp.toPx()), Size(it.width, 1.5.dp.toPx())) }
-                    AnnotationKind.BOOKMARK -> rects.firstOrNull()?.let { drawRoundRect(Metal.Polished, Offset(-16.dp.toPx(), it.top + it.height * 0.2f), Size(5.dp.toPx(), it.height * 0.62f), CornerRadius(3.dp.toPx())) }
+                    AnnotationKind.NOTE -> rects.forEach { drawRect(Color(0xFFB03A68), Offset(it.left, it.bottom - 3.dp.toPx()), Size(it.width, 2.dp.toPx())) }
+                    AnnotationKind.CLIP -> rects.forEach { drawRect(Rose.Terracotta, Offset(it.left, it.bottom - 3.dp.toPx()), Size(it.width, 1.5.dp.toPx())) }
+                    AnnotationKind.BOOKMARK -> rects.firstOrNull()?.let { drawRoundRect(Rose.Bronze, Offset(-16.dp.toPx(), it.top + it.height * 0.2f), Size(5.dp.toPx(), it.height * 0.62f), CornerRadius(3.dp.toPx())) }
                 }
             }
             for (mark in marks) lineRects(result, local(mark.start), local(maxOf(mark.end, mark.start + 1))).forEach { rect ->
                 var x = rect.left
                 while (x < rect.right) {
-                    drawCircle(Sunset.Gold.copy(alpha = 0.8f), 1.1.dp.toPx(), Offset(x, rect.bottom - 1.5.dp.toPx()))
+                    drawCircle(Rose.Bronze.copy(alpha = 0.8f), 1.1.dp.toPx(), Offset(x, rect.bottom - 1.5.dp.toPx()))
                     x += 5.dp.toPx()
                 }
             }
             val spoken = sentence.value
             if (settings.highlightSentences && spoken != null && spoken.start >= block.start && spoken.end <= block.end) {
-                lineRects(result, local(spoken.start), local(spoken.end)).forEach { wash(it, Sunset.Gold.copy(alpha = if (palette.highContrast) 0.3f else 0.15f), 3f) }
+                lineRects(result, local(spoken.start), local(spoken.end)).forEach { wash(it, Rose.Metal.copy(alpha = if (palette.highContrast) 0.35f else 0.22f), 3f) }
             }
             if (settings.highlightWords && glow.value != Rect.Zero) {
                 val rect = glow.value.inflate(3.dp.toPx())
                 drawRoundRect(
-                    Brush.radialGradient(listOf(Sunset.Gold.copy(alpha = 0.42f), Color.Transparent), rect.center, rect.width.coerceAtLeast(rect.height) * 0.85f),
+                    Brush.radialGradient(listOf(Rose.Specular.copy(alpha = 0.7f), Color.Transparent), rect.center, rect.width.coerceAtLeast(rect.height) * 0.85f),
                     Offset(rect.left - 12.dp.toPx(), rect.top - 6.dp.toPx()), Size(rect.width + 24.dp.toPx(), rect.height + 12.dp.toPx()), CornerRadius(18.dp.toPx()),
                 )
-                drawRoundRect(Brush.verticalGradient(listOf(Sunset.Champagne.copy(alpha = 0.42f), Sunset.Antique.copy(alpha = 0.62f)), rect.top, rect.bottom), rect.topLeft, rect.size, CornerRadius(7.dp.toPx()))
+                drawRoundRect(Brush.verticalGradient(listOf(Rose.Specular.copy(alpha = 0.85f), Rose.Metal.copy(alpha = 0.55f)), rect.top, rect.bottom), rect.topLeft, rect.size, CornerRadius(7.dp.toPx()))
             }
             selection.value?.let { range ->
-                if (range.min < block.end && range.max > block.start) lineRects(result, local(range.min), local(range.max)).forEach { wash(it, Color(0xFF9C7BFF).copy(alpha = 0.45f), 2f) }
+                if (range.min < block.end && range.max > block.start) lineRects(result, local(range.min), local(range.max)).forEach { wash(it, Color(0xFF8F6FE0).copy(alpha = 0.35f), 2f) }
             }
         }.pointerInput(block.id) {
             awaitEachGesture {
@@ -205,7 +205,7 @@ private fun styleFor(block: Block, settings: ReaderSettings, palette: Palette): 
     )
     return when (block.kind) {
         BlockKind.TITLE -> base.copy(fontSize = (settings.fontSize * 1.75f).sp, lineHeight = 1.22.em, fontWeight = FontWeight.SemiBold, brush = Metal.Lettering)
-        BlockKind.HEADING -> base.copy(fontSize = (settings.fontSize * (if (block.level <= 2) 1.34f else 1.14f)).sp, lineHeight = 1.3.em, fontWeight = FontWeight.SemiBold, color = Sunset.Champagne)
+        BlockKind.HEADING -> base.copy(fontSize = (settings.fontSize * (if (block.level <= 2) 1.34f else 1.14f)).sp, lineHeight = 1.3.em, fontWeight = FontWeight.SemiBold, color = Rose.Umber)
         BlockKind.QUOTE -> base.copy(fontStyle = FontStyle.Italic)
         BlockKind.FOOTNOTE -> base.copy(fontSize = (settings.fontSize * 0.8f).sp, color = palette.sand)
         BlockKind.CODE -> base.copy(fontFamily = FontFamily.Monospace, fontSize = (settings.fontSize * 0.78f).sp, lineHeight = 1.45.em)

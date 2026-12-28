@@ -59,6 +59,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val settings: StateFlow<ReaderSettings> = graph.settings.settings
     val connectors = graph.research.names
 
+    /** Whether the PIN has been entered since the app was opened. */
+    var unlocked by mutableStateOf(false)
+    private var leftAt = 0L
+
+    fun left() { leftAt = android.os.SystemClock.elapsedRealtime() }
+
+    /** Locks again after a minute away, long enough to pick a file or take a photo. */
+    fun returned() {
+        if (leftAt > 0 && android.os.SystemClock.elapsedRealtime() - leftAt > 60_000) unlocked = false
+        leftAt = 0
+    }
+
     private val mutableUi = MutableStateFlow(UiState())
     val ui: StateFlow<UiState> = mutableUi.asStateFlow()
     private val mutableSearch = MutableStateFlow(SearchState(enabled = connectors.toSet()))
@@ -248,6 +260,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val detected = player.open.value?.takeIf { it.id == documentId }?.attribution?.characters ?: return
         update(documentId) { it.copy(characters = AutoCast.assign(detected, emptyList(), record.narratorId ?: settings.value.narratorId, router.catalog.value), multiVoice = true) }
         say("Voices assigned to the whole cast.")
+    }
+
+    fun duet(documentId: String, narratorId: String) {
+        val detected = player.open.value?.takeIf { it.id == documentId }?.attribution?.characters ?: return
+        update(documentId) { it.copy(narratorId = narratorId, characters = AutoCast.duet(detected, narratorId), multiVoice = true) }
+        say("MUI and ZAY now read this together.")
     }
 
     fun setSpeaker(documentId: String, sentenceIds: List<String>, character: String?) = update(documentId) { record ->

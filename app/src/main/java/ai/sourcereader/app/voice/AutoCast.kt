@@ -28,4 +28,18 @@ object AutoCast {
         val headings = manual[Role.HEADING] ?: CharacterMapping(Role.HEADING, null)
         return roles + added + footnotes + headings
     }
+
+    /** Casts the whole document with MUI and ZAY alone. */
+    fun duet(detected: List<CharacterMapping>, narratorId: String): List<CharacterMapping> {
+        val other = if (narratorId == SignatureVoices.MUI) SignatureVoices.ZAY else SignatureVoices.MUI
+        val roles = detected.filter { it.name !in Role.reserved }.mapIndexed { i, character ->
+            val voice = when (character.register) {
+                Register.MASCULINE -> SignatureVoices.MUI
+                Register.FEMININE -> SignatureVoices.ZAY
+                Register.NEUTRAL -> if (i % 2 == 0) other else narratorId
+            }
+            character.copy(voiceId = voice, automatic = false)
+        }
+        return roles + CharacterMapping(Role.FOOTNOTE, other, automatic = false) + CharacterMapping(Role.HEADING, null)
+    }
 }

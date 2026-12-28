@@ -17,8 +17,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,13 +24,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -40,7 +35,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,15 +46,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -88,7 +81,7 @@ fun SourceReaderScreen(model: AppViewModel) {
         val folder = File(context.cacheDir, "scans").apply { mkdirs() }
         val target = FileProvider.getUriForFile(context, "${context.packageName}.files", File(folder, "page-${System.currentTimeMillis()}.jpg"))
         cameraTarget = target
-        runCatching { camera.launch(target) }.onFailure { model.say("No camera app was found. Use Photos to read a picture instead.") }
+        runCatching { camera.launch(target) }.onFailure { model.say("No camera app was found. Use Text in image to read a picture instead.") }
     }
 
     val actions = ImportActions(
@@ -100,8 +93,8 @@ fun SourceReaderScreen(model: AppViewModel) {
     )
 
     SourceTheme(settings.highContrast, settings.reduceMotion) {
-        SunsetBackdrop(if (ui.readerOpen) 0.42f else 1f) {
-            BoxWithConstraints(Modifier.fillMaxSize()) {
+        Wallpaper {
+            if (!model.unlocked) LockScreen { model.unlocked = true } else BoxWithConstraints(Modifier.fillMaxSize()) {
                 val breadth = when { maxWidth >= 1000.dp -> Breadth.WIDE; maxWidth >= 640.dp -> Breadth.MEDIUM; else -> Breadth.COMPACT }
                 val fade = if (settings.reduceMotion) snap<Float>() else tween(220)
                 Crossfade(ui.readerOpen, animationSpec = fade, label = "reader") { reading ->
@@ -112,15 +105,17 @@ fun SourceReaderScreen(model: AppViewModel) {
                 Notices(model, ui, Modifier.align(Alignment.TopCenter))
             }
         }
-        if (askLink) LinkDialog({ askLink = false }) {
-            askLink = false
-            model.importLink(it)
+        if (model.unlocked) {
+            if (askLink) LinkDialog({ askLink = false }) {
+                askLink = false
+                model.importLink(it)
+            }
+            if (ui.scanPages.isNotEmpty() && ui.working == null) ScanDialog(ui.scanPages.size, ::takePhoto, model::finishScan, model::discardScan)
+            ExportDialogs(model, ui)
         }
-        if (ui.scanPages.isNotEmpty() && ui.working == null) ScanDialog(ui.scanPages.size, ::takePhoto, model::finishScan, model::discardScan)
-        ExportDialogs(model, ui)
     }
 
-    BackHandler(ui.readerOpen || ui.sheet != null || ui.screen != Screen.HOME) {
+    BackHandler(model.unlocked && (ui.readerOpen || ui.sheet != null || ui.screen != Screen.HOME)) {
         when {
             ui.sheet != null -> model.sheet(null)
             ui.readerOpen -> model.closeReader()
@@ -142,30 +137,21 @@ private fun Browse(model: AppViewModel, ui: UiState, breadth: Breadth, actions: 
             }
         }
     }
-    if (breadth == Breadth.COMPACT) {
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-            body(Modifier.weight(1f).fillMaxWidth())
-            MiniPlayer(model, Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
-            Row(
-                Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xE6200E2A), Color(0xF20D0613)))).navigationBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp),
-                Arrangement.SpaceEvenly,
-            ) { Destinations(model, ui, small = true) }
+    val compact = breadth == Breadth.COMPACT
+    val gap = if (compact) 6.dp else 14.dp
+    Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        Column(
+            Modifier.fillMaxHeight().padding(start = gap, top = gap, bottom = gap).width(if (compact) 76.dp else 116.dp).stamped()
+                .verticalScroll(rememberScrollState()).padding(vertical = if (compact) 10.dp else 16.dp),
+            Arrangement.spacedBy(if (compact) 10.dp else 12.dp), Alignment.CenterHorizontally,
+        ) {
+            Image(painterResource(R.drawable.app_emblem), null, Modifier.size(if (compact) 48.dp else 66.dp))
+            Spacer(Modifier.height(2.dp))
+            Destinations(model, ui, small = compact)
         }
-    } else {
-        Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            Column(
-                Modifier.fillMaxHeight().padding(start = 14.dp, top = 14.dp, bottom = 14.dp).width(104.dp).background(Color(0x66100618), RoundedCornerShape(30.dp))
-                    .border(1.dp, LocalPalette.current.hairline, RoundedCornerShape(30.dp)).verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
-                Arrangement.spacedBy(9.dp), Alignment.CenterHorizontally,
-            ) {
-                Image(painterResource(R.drawable.app_emblem), null, Modifier.size(62.dp))
-                Spacer(Modifier.height(2.dp))
-                Destinations(model, ui, small = false)
-            }
-            Column(Modifier.weight(1f).fillMaxHeight()) {
-                body(Modifier.weight(1f).fillMaxWidth())
-                MiniPlayer(model, Modifier.padding(horizontal = 24.dp, vertical = 12.dp))
-            }
+        Column(Modifier.weight(1f).fillMaxHeight()) {
+            body(Modifier.weight(1f).fillMaxWidth())
+            MiniPlayer(model, compact, Modifier.padding(horizontal = if (compact) 10.dp else 24.dp, vertical = if (compact) 8.dp else 12.dp))
         }
     }
 }
@@ -175,9 +161,12 @@ private fun Destinations(model: AppViewModel, ui: UiState, small: Boolean) {
     val icons = mapOf(Screen.HOME to R.drawable.ic_house, Screen.LIBRARY to R.drawable.ic_library, Screen.VOICES to R.drawable.ic_voices, Screen.DICTIONARY to R.drawable.ic_dictionary, Screen.SETTINGS to R.drawable.ic_settings)
     @Composable
     fun Item(label: String, icon: Int, selected: Boolean, onClick: () -> Unit) {
-        Column(Modifier.widthIn(min = if (small) 54.dp else 88.dp), Arrangement.spacedBy(3.dp), Alignment.CenterHorizontally) {
-            GoldIconButton(icon, label, onClick, size = if (small) 42.dp else 50.dp, finish = if (selected) Finish.POLISHED else Finish.BURNISHED)
-            Text(label, style = Type.Small.copy(fontSize = Type.Small.fontSize * if (small) 0.86f else 1f), color = if (selected) Sunset.Champagne else LocalPalette.current.sand, maxLines = 1, textAlign = TextAlign.Center)
+        Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
+            GoldIconButton(icon, label, onClick, size = if (small) 42.dp else 52.dp, finish = if (selected) Finish.POLISHED else Finish.BURNISHED, selected = selected)
+            Text(
+                label, style = Type.Small.copy(fontSize = if (small) 11.sp else 13.sp, lineHeight = if (small) 13.sp else 17.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
+                color = LocalPalette.current.ivory, textAlign = TextAlign.Center,
+            )
         }
     }
     Screen.entries.forEach { screen ->
@@ -187,18 +176,27 @@ private fun Destinations(model: AppViewModel, ui: UiState, small: Boolean) {
 }
 
 @Composable
-private fun MiniPlayer(model: AppViewModel, modifier: Modifier) {
+private fun MiniPlayer(model: AppViewModel, compact: Boolean, modifier: Modifier) {
     val state by model.player.state.collectAsStateWithLifecycle()
     AnimatedVisibility(state.documentId != null, enter = fadeIn() + slideInVertically { it }, exit = fadeOut() + slideOutVertically { it }) {
-        GlassCard(modifier.fillMaxWidth(), corner = 26.dp, onClick = model::showReader, padding = 12.dp) {
-            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).padding(start = 6.dp), Arrangement.spacedBy(6.dp)) {
-                    Text(state.title, style = Type.Subheading, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        GlassCard(modifier.fillMaxWidth(), onClick = model::showReader, padding = if (compact) 10.dp else 12.dp) {
+            val progress: @Composable (Modifier) -> Unit = { m ->
+                Column(m.padding(start = 6.dp), Arrangement.spacedBy(6.dp)) {
+                    Text(state.title, style = Type.Subheading)
                     GoldProgress(if (state.totalMs == 0L) 0f else state.elapsedMs.toFloat() / state.totalMs, "Listened", Modifier.fillMaxWidth(), 5.dp)
                 }
-                GoldIconButton(R.drawable.ic_skip_back, "Previous sentence", { model.player.skipSentence(-1) }, size = 42.dp)
-                GoldIconButton(if (state.playing) R.drawable.ic_pause else R.drawable.ic_play, if (state.playing) "Pause" else "Play", model.player::toggle, size = 52.dp, finish = Finish.POLISHED)
-                GoldIconButton(R.drawable.ic_close, "Close player", model.player::close, size = 42.dp)
+            }
+            val controls: @Composable () -> Unit = {
+                GoldIconButton(R.drawable.ic_skip_back, "Previous sentence", { model.player.skipSentence(-1) }, size = 40.dp, round = true)
+                GoldIconButton(if (state.playing) R.drawable.ic_pause else R.drawable.ic_play, if (state.playing) "Pause" else "Play", model.player::toggle, size = 48.dp, finish = Finish.POLISHED, round = true)
+                GoldIconButton(R.drawable.ic_close, "Close player", model.player::close, size = 40.dp, round = true)
+            }
+            if (compact) {
+                progress(Modifier.fillMaxWidth())
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(10.dp, Alignment.End), Alignment.CenterVertically) { controls() }
+            } else Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                progress(Modifier.weight(1f))
+                controls()
             }
         }
     }
@@ -210,7 +208,7 @@ private fun Notices(model: AppViewModel, ui: UiState, modifier: Modifier) {
     Column(modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp).widthIn(max = 640.dp), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
         AnimatedVisibility(ui.working != null, enter = fadeIn() + slideInVertically { -it }, exit = fadeOut() + slideOutVertically { -it }) {
             Pill {
-                Text(ui.working ?: "Finishing", Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(ui.working ?: "Finishing", Modifier.weight(1f, fill = false))
                 GoldButton("Cancel", model::cancelImport, finish = Finish.BURNISHED, compact = true)
             }
         }
@@ -230,7 +228,7 @@ private fun Notices(model: AppViewModel, ui: UiState, modifier: Modifier) {
 @Composable
 private fun Pill(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
     Row(
-        modifier.background(Brush.verticalGradient(listOf(Color(0xFA3A1840), Color(0xFA1C0D26))), RoundedCornerShape(26.dp)).border(1.dp, Metal.Rim, RoundedCornerShape(26.dp)).padding(horizontal = 20.dp, vertical = 10.dp),
+        modifier.stamped(opaque = true).padding(horizontal = 20.dp, vertical = 10.dp),
         Arrangement.spacedBy(16.dp), Alignment.CenterVertically, content,
     )
 }

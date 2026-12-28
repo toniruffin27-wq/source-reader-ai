@@ -67,5 +67,5 @@ jobs:
           mv apks/app-arm64-v8a-release.apk source-ai-reader.apk
           mv apks/app-universal-release.apk source-ai-reader-universal.apk
           gh release create "$GITHUB_REF_NAME" source-ai-reader.apk source-ai-reader-universal.apk \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --title "Source A.I Reader ${GITHUB_REF_NAME#v}" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "Source AI Reader ${GITHUB_REF_NAME#v}" \
             --notes "Most tablets and phones need source-ai-reader.apk. If Android says it is not compatible, use source-ai-reader-universal.apk. If an earlier version is installed and Android refuses the update, uninstall it first; that erases its library."

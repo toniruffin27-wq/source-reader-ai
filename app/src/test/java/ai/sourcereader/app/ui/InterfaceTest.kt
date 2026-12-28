@@ -37,7 +37,10 @@ class InterfaceTest {
 
     @Before
     fun waitForLibrary() {
+        compose.onNodeWithContentDescription("Password").performTextInput("0110")
+        compose.onNodeWithText("UNLOCK").performClick()
         compose.waitUntil(20_000) { graph.library.records.value.isNotEmpty() }
+        compose.waitUntil(20_000) { graph.router.catalog.value.any { it.name == "MUI" } && graph.router.catalog.value.any { it.name == "ZAY" } }
     }
 
     private fun picture(name: String) {
@@ -61,9 +64,31 @@ class InterfaceTest {
     private fun tap(label: String) = compose.onNodeWithContentDescription(label).performClick()
 
     @Test
+    fun theLockRefusesAWrongPin() {
+        compose.runOnUiThread { compose.activity.model.unlocked = false }
+        compose.onNodeWithText("Enter your password").assertIsDisplayed()
+        picture("lock")
+        compose.onNodeWithContentDescription("Password").performTextInput("1234")
+        compose.onNodeWithText("UNLOCK").performClick()
+        compose.onNodeWithText("That password is not right.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Password").performTextInput("0110")
+        compose.onNodeWithText("UNLOCK").performClick()
+        compose.onNodeWithText("Listen now").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h1280dp-port-xhdpi")
+    fun portraitTabletHome() {
+        compose.onNodeWithText("PDF, EPUB, Documents").assertIsDisplayed()
+        picture("portrait-home")
+        compose.runOnUiThread { compose.activity.model.unlocked = false }
+        picture("portrait-lock")
+    }
+
+    @Test
     fun homeShowsTheNameAndEveryWayIn() {
-        compose.onAllNodesWithText("Source A.I Reader").onFirst().assertIsDisplayed()
-        listOf("Open a file", "Web page", "Scan pages", "Photos", "Listen now").forEach { compose.onNodeWithText(it).assertExists() }
+        compose.onAllNodesWithText("Source AI Reader").onFirst().assertIsDisplayed()
+        listOf("PDF, EPUB, Documents", "Just the text", "Photograph", "Text in image", "Open file / link", "Listen now").forEach { compose.onNodeWithText(it).assertExists() }
         picture("home")
     }
 
@@ -82,6 +107,8 @@ class InterfaceTest {
         compose.onNodeWithText("Search your library").assertExists()
         picture("library")
         tap("Voices")
+        compose.onNodeWithText("MUI").assertExists()
+        compose.onNodeWithText("ZAY").assertExists()
         compose.onNodeWithText("Voice design").assertExists()
         picture("voices")
         compose.onNodeWithText("Voice design").performClick()

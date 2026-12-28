@@ -77,6 +77,7 @@ data class PlayerState(
     val problem: String? = null,
     val standIn: String? = null,
     val finished: Boolean = false,
+    val narrator: String = "",
 )
 
 /** Owns narration. All methods run on the main thread; rendering happens on the player's loader. */
@@ -167,7 +168,7 @@ class PlayerController(
                     else -> document.plan.indexOfSentence(saved.sentenceId).takeIf { it >= 0 } ?: document.plan.indexOfOffset(saved.offset)
                 }
                 val position = if (offset == null && saved != null && document.plan.units.getOrNull(index)?.sentence?.id == saved.sentenceId) saved.positionMs else 0
-                mutableState.update { it.copy(opening = false, sentenceCount = document.plan.units.size) }
+                mutableState.update { it.copy(opening = false, sentenceCount = document.plan.units.size, narrator = router.find(document.plan.voiceFor(Role.NARRATOR))?.name.orEmpty()) }
                 jumpTo(index.coerceAtLeast(0), position, play)
                 library.update(documentId) { it.copy(playback = (it.playback ?: PlaybackState(documentId)).copy(updatedAt = System.currentTimeMillis())) }
             } catch (cancelled: CancellationException) {
@@ -229,7 +230,7 @@ class PlayerController(
         mutableOpen.value = next
         val index = sentence?.let { target -> next.plan.indexOfSentence(target.id).takeIf { it >= 0 } ?: next.plan.indexOfOffset(target.start) } ?: 0
         val unchanged = next.plan.units.isNotEmpty() && before == renderer.key(next.plan.utterance(index.coerceAtLeast(0)), options.prosody)
-        mutableState.update { it.copy(sentenceCount = next.plan.units.size) }
+        mutableState.update { it.copy(sentenceCount = next.plan.units.size, narrator = router.find(next.plan.voiceFor(Role.NARRATOR))?.name.orEmpty()) }
         jumpTo(index.coerceAtLeast(0), if (unchanged) position else 0, wasPlaying)
     }
 

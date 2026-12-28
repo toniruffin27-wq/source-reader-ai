@@ -1,6 +1,6 @@
-# Source A.I Reader
+# Source AI Reader
 
-<img src="assets/source-ai-reader-icon.svg" width="120" alt="Faceted gold star around an open book">
+<img src="assets/source-ai-reader-icon.png" width="120" alt="Rose-gold geometric emblem around an open book">
 
 A tablet-first Android app that reads anything aloud with expressive neural voices that run on the device. Every feature is unlocked. There are no accounts, prices, ads, trials or required servers.
 
@@ -12,12 +12,14 @@ Pushing a tag such as `v1.0.0` builds, tests and publishes a release. Every [Act
 
 | File | For |
 |---|---|
-| `app-arm64-v8a-release.apk` | Almost every current tablet and phone (about 79 MB) |
+| `app-arm64-v8a-release.apk` | Almost every current tablet and phone (about 180 MB) |
 | `app-armeabi-v7a-release.apk` | Older 32-bit devices |
 | `app-x86_64-release.apk` | Emulators and Chromebooks |
-| `app-universal-release.apk` | Any of them, at about twice the size |
+| `app-universal-release.apk` | Any of them, at about 240 MB |
 
-Needs Android 8.0 or later. Eight voices are inside the APK, so it speaks with no network from the first launch.
+Needs Android 8.0 or later. Ten voices, including MUI and ZAY, are inside the APK, so it speaks with no network from the first launch.
+
+The app opens on a lock screen. Its PIN is checked against a salted hash in `ui/LockScreen.kt`. This keeps casual hands out of the app; it does not encrypt the library.
 
 ## Build
 
@@ -28,7 +30,7 @@ Needs JDK 17 and Android SDK Platform 35.
 adb install -r app/build/outputs/apk/release/app-arm64-v8a-release.apk
 ```
 
-The first build downloads the speech runtime and the built-in voice pack, and checks each against a pinned SHA-256.
+The first build downloads the speech runtime and the two built-in voice packs, and checks each against a pinned SHA-256.
 
 Release APKs use the local debug key so they can be sideloaded. Android only accepts an update signed with the same key, so set your own before you hand the app to anyone:
 
@@ -66,9 +68,10 @@ Set `SCREENSHOTS=/some/folder` on the first command to save a picture of every s
 | Open PDF, EPUB, DOCX, TXT, Markdown or HTML; paste a link; scan pages; read photos | Home, or share to the app |
 | Search OpenAlex, Crossref, Semantic Scholar, arXiv, Europe PMC and Wikipedia; queue a result with its citation | Research |
 | See exactly what cleaning removed from a document | Library, document details |
+| Choose MUI or ZAY, the cloned signature narrators | Voices, or the listening queue |
 | Filter voices by accent, timbre, pace, language and range; hear each one before downloading | Voices |
 | Describe a narrator in words, then fine-tune it with sliders | Voices, Voice design |
-| Give each character, footnotes and headings their own voice | Reader, Cast |
+| Give each character, footnotes and headings their own voice, or cast a MUI and ZAY duet | Reader, Cast |
 | Correct who says a line, change its delivery, or fix a pronunciation | Reader, touch and hold text |
 | Bookmarks, highlights, notes and saved clips | Reader, Marks |
 | 0.25× to 4× speed, sentence and chapter skip, sleep timer | Reader, player bar |
@@ -97,6 +100,7 @@ Plain HTTP is accepted for addresses on your own network. Anything else must be 
 
 The voices are free to use, but they come from different projects with different terms. Each download shows its licence first.
 
+- MUI and ZAY (built in): cloned with Pocket TTS by Kyutai, CC BY 4.0. Their reference recordings are synthetic voices designed with Qwen3-TTS (Apache 2.0).
 - Studio Eight (built in), Studio Eight HD and Grand Narrators: Apache 2.0.
 - Hazel, Everett, Ryan and Priyamvada: CC BY-NC-SA 4.0. Remove these from `VoicePacks.kt` if you ever sell the app.
 - The others are public domain, CC0, CC BY, CC BY-SA, Apache or AGPL, as listed in [`VoicePacks.kt`](app/src/main/java/ai/sourcereader/app/voice/VoicePacks.kt).

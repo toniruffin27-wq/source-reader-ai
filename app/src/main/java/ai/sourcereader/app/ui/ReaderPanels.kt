@@ -1,6 +1,7 @@
 package ai.sourcereader.app.ui
 
 import ai.sourcereader.app.R
+import ai.sourcereader.app.voice.SignatureVoices
 import ai.sourcereader.app.model.Annotation
 import ai.sourcereader.app.model.AnnotationKind
 import ai.sourcereader.app.model.DocumentRecord
@@ -82,7 +83,7 @@ private fun Contents(model: AppViewModel, document: OpenDocument, record: Docume
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     GoldIconButton(R.drawable.ic_play, "Listen to ${chapter.title}", { model.player.seekToChapter(index, play = true) }, size = 38.dp, finish = if (current) Finish.POLISHED else Finish.BURNISHED)
                     Column(Modifier.weight(1f)) {
-                        Text(chapter.title, style = Type.Subheading.copy(fontSize = Type.Body.fontSize), color = if (current) Sunset.Champagne else LocalPalette.current.ivory, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(chapter.title, style = Type.Subheading.copy(fontSize = Type.Body.fontSize), color = if (current) Rose.Bronze else LocalPalette.current.ivory)
                         Text(listeningTime((chapter.end - chapter.start) / 6), style = Type.Small, color = LocalPalette.current.sand)
                     }
                 }
@@ -103,7 +104,10 @@ private fun CastPanel(model: AppViewModel, document: OpenDocument, record: Docum
             Column {
                 ToggleRow("Different voice for each speaker", if (characters.isEmpty()) "No dialogue was found, so one narrator reads." else "${characters.size} speakers were found.", record.multiVoice) { on -> model.update(record.id) { it.copy(multiVoice = on) } }
                 ToggleRow("Read footnotes aloud", "Each is read after its paragraph.", record.readFootnotes ?: settings.readFootnotes) { on -> model.update(record.id) { it.copy(readFootnotes = on) } }
-                GoldButton("Assign voices for me", { model.recast(record.id) }, Modifier.padding(vertical = 8.dp), icon = R.drawable.ic_sparkle, compact = true, enabled = characters.isNotEmpty())
+                FlowRow(Modifier.padding(vertical = 8.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
+                    GoldButton("Assign voices for me", { model.recast(record.id) }, icon = R.drawable.ic_sparkle, compact = true, enabled = characters.isNotEmpty())
+                    GoldButton("MUI and ZAY duet", { model.duet(record.id, if (narrator == SignatureVoices.MUI) SignatureVoices.ZAY else SignatureVoices.MUI) }, icon = R.drawable.ic_cast, finish = Finish.BURNISHED, compact = true)
+                }
             }
         }
         @Composable
@@ -166,11 +170,11 @@ private fun Marks(model: AppViewModel, document: OpenDocument, record: DocumentR
         items(shown, key = { it.id }) { annotation ->
             GlassCard(Modifier.fillMaxWidth().animateItem(), corner = 18.dp, padding = 12.dp, onClick = { model.player.seekToOffset(annotation.start) }) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(10.dp).background(if (annotation.kind == AnnotationKind.HIGHLIGHT) tintColor(annotation.tint) else Sunset.Gold, CircleShape))
-                    Text(plural(annotation.kind).dropLast(1), style = Type.Small, color = Sunset.Champagne)
+                    Box(Modifier.size(10.dp).background(if (annotation.kind == AnnotationKind.HIGHLIGHT) tintColor(annotation.tint) else Rose.Bronze, CircleShape))
+                    Text(plural(annotation.kind).dropLast(1), style = Type.Small, color = Rose.Bronze)
                 }
                 Text(quote(annotation), Modifier.padding(top = 5.dp), style = Type.Body.copy(fontFamily = Type.Literata), maxLines = 3, overflow = TextOverflow.Ellipsis)
-                if (annotation.note.isNotBlank() && annotation.kind == AnnotationKind.NOTE) Text(annotation.note, Modifier.padding(top = 5.dp), color = Sunset.Champagne)
+                if (annotation.note.isNotBlank() && annotation.kind == AnnotationKind.NOTE) Text(annotation.note, Modifier.padding(top = 5.dp), color = Rose.Bronze)
                 Row(Modifier.fillMaxWidth().padding(top = 9.dp), Arrangement.spacedBy(7.dp)) {
                     GoldIconButton(R.drawable.ic_play, "Listen from here", { model.player.seekToOffset(annotation.start, play = true) }, size = 38.dp, finish = Finish.POLISHED)
                     if (annotation.kind == AnnotationKind.NOTE) GoldIconButton(R.drawable.ic_edit, "Edit note", { editing = annotation.id }, size = 38.dp)
@@ -205,10 +209,10 @@ fun ReadingAppearance(model: AppViewModel) {
     }
     LabelledSlider("Text size", settings.fontSize, "${settings.fontSize.toInt()} pt", 14f..40f, { size -> model.updateSettings { it.copy(fontSize = Math.round(size).toFloat()) } })
     LabelledSlider("Line spacing", settings.lineHeight, "%.2f".format(settings.lineHeight), 1.2f..2.4f, { height -> model.updateSettings { it.copy(lineHeight = Math.round(height * 20) / 20f) } })
-    ToggleRow("Highlight each word", "A gold glow follows the voice.", settings.highlightWords) { on -> model.updateSettings { it.copy(highlightWords = on) } }
+    ToggleRow("Highlight each word", "A rose-gold glow follows the voice.", settings.highlightWords) { on -> model.updateSettings { it.copy(highlightWords = on) } }
     ToggleRow("Tint the sentence", "Marks the whole sentence being read.", settings.highlightSentences) { on -> model.updateSettings { it.copy(highlightSentences = on) } }
     ToggleRow("Scroll with the voice", "Keeps the current line in view.", settings.autoScroll) { on -> model.updateSettings { it.copy(autoScroll = on) } }
-    ToggleRow("High contrast", "White text on near-black.", settings.highContrast) { on -> model.updateSettings { it.copy(highContrast = on) } }
+    ToggleRow("High contrast", "Dark text on a near-white page.", settings.highContrast) { on -> model.updateSettings { it.copy(highContrast = on) } }
     ToggleRow("Reduce motion", "Turns off slides, springs and glides.", settings.reduceMotion) { on -> model.updateSettings { it.copy(reduceMotion = on) } }
     ToggleRow("Keep the screen on", "While something is playing.", settings.keepScreenOn) { on -> model.updateSettings { it.copy(keepScreenOn = on) } }
 }

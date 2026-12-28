@@ -2,8 +2,9 @@ package ai.sourcereader.app.voice
 
 import ai.sourcereader.app.model.Register
 import ai.sourcereader.app.model.VoiceProfile
+import ai.sourcereader.app.model.VoiceTone
 
-enum class ModelFamily { KITTEN, KOKORO, PIPER }
+enum class ModelFamily { KITTEN, KOKORO, PIPER, POCKET }
 
 class PackVoice(
     val speaker: Int,
@@ -56,6 +57,7 @@ class VoicePack(
             installed = installed,
             packId = id,
             wordsPerMinute = it.wordsPerMinute,
+            tone = if (family == ModelFamily.POCKET) SignatureVoices.tone(it.speaker) else VoiceTone(),
         )
     }
 }
@@ -94,7 +96,13 @@ object VoicePacks {
         "6fa5be852612ce761094ba74ee6123b4fc4acfefa79bf64dc63acae4a83af2fd", 30, kittenVoices, "Apache 2.0", bundled = true,
     )
 
+    val signature = VoicePack(
+        SignatureVoices.PACK, "MUI and ZAY", "Two cloned signature narrators, built in", ModelFamily.POCKET, "sherpa-onnx-pocket-tts-int8-2026-01-26",
+        "f4da7c7bd465f7b91e89191487fe90504396a51d6f0bcf94d0787633e2657293", 94, SignatureVoices.voices, "CC BY 4.0", bundled = true,
+    )
+
     val all: List<VoicePack> = listOf(
+        signature,
         bundled,
         VoicePack(
             "kitten-mini", "Studio Eight HD", "The same eight narrators from a larger, richer model", ModelFamily.KITTEN, "kitten-mini-en-v0_8",

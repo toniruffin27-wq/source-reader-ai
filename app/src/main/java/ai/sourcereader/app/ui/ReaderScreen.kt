@@ -72,7 +72,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.filterNotNull
@@ -114,11 +114,11 @@ fun ReaderScreen(model: AppViewModel, breadth: Breadth) {
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         ReaderBar(model, state, panel, breadth) { panel = if (panel == it) null else it }
         Row(Modifier.weight(1f).fillMaxWidth()) {
-            Box(Modifier.weight(1f).fillMaxHeight()) {
+            Box(Modifier.weight(1f).fillMaxHeight().padding(start = if (breadth == Breadth.COMPACT) 8.dp else 18.dp, end = if (breadth == Breadth.COMPACT) 8.dp else 18.dp, bottom = 12.dp).stamped()) {
                 val current = document
                 if (current == null) {
                     Column(Modifier.align(Alignment.Center).padding(24.dp), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
-                        if (state.opening) CircularProgressIndicator(color = Sunset.Gold) else Text(state.problem ?: "Nothing is open.", textAlign = TextAlign.Center)
+                        if (state.opening) CircularProgressIndicator(color = Rose.Bronze) else Text(state.problem ?: "Nothing is open.", textAlign = TextAlign.Center)
                         if (!state.opening) GoldButton("Back to library", { model.show(Screen.LIBRARY) }, finish = Finish.BURNISHED)
                     }
                 } else {
@@ -135,7 +135,7 @@ fun ReaderScreen(model: AppViewModel, breadth: Breadth) {
             }
             if (breadth == Breadth.WIDE) AnimatedVisibility(panel != null) {
                 Column(
-                    Modifier.padding(end = 18.dp, bottom = 10.dp).width(364.dp).fillMaxHeight().background(Color(0x8C12081B), RoundedCornerShape(26.dp)).border(1.dp, LocalPalette.current.hairline, RoundedCornerShape(26.dp)).padding(18.dp),
+                    Modifier.padding(end = 18.dp, bottom = 12.dp).width(364.dp).fillMaxHeight().stamped().padding(18.dp),
                 ) { document?.let { PanelContent(model, it, panel ?: ReaderPanel.CONTENTS) { start, end, name -> dialog = ReaderDialog.Export(TextRange(start, end), name) } } }
             }
         }
@@ -166,17 +166,24 @@ fun ReaderScreen(model: AppViewModel, breadth: Breadth) {
 @Composable
 private fun ReaderBar(model: AppViewModel, state: PlayerState, panel: ReaderPanel?, breadth: Breadth, onPanel: (ReaderPanel) -> Unit) {
     val document by model.player.open.collectAsStateWithLifecycle()
-    Row(Modifier.fillMaxWidth().padding(horizontal = if (breadth == Breadth.COMPACT) 10.dp else 18.dp, vertical = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-        GoldIconButton(R.drawable.ic_back, "Back", model::closeReader)
-        Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
-            GoldText(state.title, Type.Heading.copy(fontSize = Type.Heading.fontSize * if (breadth == Breadth.COMPACT) 0.82f else 1f), maxLines = 1)
-            val chapter = document?.content?.chapters?.getOrNull(state.chapterIndex)?.title
-            Text(listOf(state.author, chapter.orEmpty()).filter(String::isNotBlank).joinToString(" · "), style = Type.Small, color = LocalPalette.current.sand, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+    val compact = breadth == Breadth.COMPACT
+    val tabs: @Composable () -> Unit = {
         ReaderPanel.entries.forEach { entry ->
             if (breadth == Breadth.WIDE) GoldChip(entry.label, panel == entry, { onPanel(entry) }, icon = entry.icon)
-            else GoldIconButton(entry.icon, entry.label, { onPanel(entry) }, size = 42.dp, finish = if (panel == entry) Finish.POLISHED else Finish.BURNISHED)
+            else GoldIconButton(entry.icon, entry.label, { onPanel(entry) }, size = 40.dp, finish = if (panel == entry) Finish.POLISHED else Finish.BURNISHED, selected = panel == entry)
         }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = if (compact) 8.dp else 18.dp, vertical = 10.dp).stamped().padding(10.dp), Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            GoldIconButton(R.drawable.ic_back, "Back", model::closeReader)
+            Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
+                GoldText(state.title, Type.Heading.copy(fontSize = Type.Heading.fontSize * if (compact) 0.82f else 1f))
+                val chapter = document?.content?.chapters?.getOrNull(state.chapterIndex)?.title
+                Text(listOf(state.author, chapter.orEmpty()).filter(String::isNotBlank).joinToString(" · "), style = Type.Small, color = LocalPalette.current.sand)
+            }
+            if (!compact) tabs()
+        }
+        if (compact) Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly) { tabs() }
     }
 }
 
@@ -196,7 +203,7 @@ private fun Page(model: AppViewModel, document: OpenDocument, selection: android
     Follow(document, list, layouts, sentence, word, following && settings.autoScroll, settings.reduceMotion)
 
     LazyColumn(
-        Modifier.fillMaxSize().semantics { contentDescription = "Document text" }, list,
+        Modifier.fillMaxSize().padding(4.dp).clip(RoundedCornerShape(18.dp)).semantics { contentDescription = "Document text" }, list,
         contentPadding = PaddingValues(start = if (breadth == Breadth.COMPACT) 22.dp else 40.dp, end = if (breadth == Breadth.COMPACT) 18.dp else 40.dp, top = 14.dp, bottom = 150.dp), horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         itemsIndexed(blocks, key = { _, block -> block.id }) { index, block ->
@@ -259,7 +266,7 @@ private fun SelectionBar(model: AppViewModel, document: OpenDocument, selection:
         selection.value = null
     }
     FlowRow(
-        Modifier.padding(horizontal = 12.dp).widthIn(max = 760.dp).background(Brush.verticalGradient(listOf(Color(0xFA3A1840), Color(0xFA1A0B24))), RoundedCornerShape(26.dp)).border(1.dp, Metal.Rim, RoundedCornerShape(26.dp)).padding(12.dp),
+        Modifier.padding(horizontal = 12.dp).widthIn(max = 760.dp).stamped(opaque = true).padding(12.dp),
         Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Arrangement.spacedBy(8.dp),
     ) {
         GoldButton("Listen", {
@@ -306,14 +313,14 @@ private fun PlayerDeck(model: AppViewModel, state: PlayerState, document: OpenDo
     val voice = catalog.firstOrNull { it.id == if (record.multiVoice) document.plan.voiceFor(speaker) else narrator }
     val bookmarked = sentence?.let { here -> record.annotations.any { it.kind == AnnotationKind.BOOKMARK && it.start < here.end && it.end > here.start } } == true
 
-    GlassCard(Modifier.fillMaxWidth().padding(horizontal = if (breadth == Breadth.COMPACT) 8.dp else 18.dp).padding(bottom = 10.dp), corner = 28.dp, padding = if (breadth == Breadth.COMPACT) 12.dp else 16.dp) {
+    GlassCard(Modifier.fillMaxWidth().padding(horizontal = if (breadth == Breadth.COMPACT) 8.dp else 18.dp).padding(bottom = 10.dp), padding = if (breadth == Breadth.COMPACT) 12.dp else 16.dp) {
         state.problem?.let { problem ->
             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                Text(problem, Modifier.weight(1f), color = Sunset.Alarm, style = Type.Small)
+                Text(problem, Modifier.weight(1f), color = Rose.Alarm, style = Type.Small)
                 GoldButton("Try again", player::play, compact = true)
             }
         }
-        if (state.problem == null && state.standIn != null) Text("A stand-in voice is reading: ${state.standIn}", Modifier.padding(bottom = 6.dp), color = Sunset.Alarm, style = Type.Small, maxLines = 2)
+        if (state.problem == null && state.standIn != null) Text("A stand-in voice is reading: ${state.standIn}", Modifier.padding(bottom = 6.dp), color = Rose.Alarm, style = Type.Small)
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Text(clock(shownMs), style = Type.Small, color = LocalPalette.current.sand)
             GoldSlider(
@@ -327,14 +334,14 @@ private fun PlayerDeck(model: AppViewModel, state: PlayerState, document: OpenDo
         }
         val transport: @Composable () -> Unit = {
             Row(horizontalArrangement = Arrangement.spacedBy(if (breadth == Breadth.COMPACT) 8.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                GoldIconButton(R.drawable.ic_chapter_prev, "Previous chapter", { player.skipChapter(-1) }, size = 44.dp)
-                GoldIconButton(R.drawable.ic_skip_back, "Previous sentence", { player.skipSentence(-1) }, size = 50.dp)
+                GoldIconButton(R.drawable.ic_chapter_prev, "Previous chapter", { player.skipChapter(-1) }, size = 44.dp, round = true)
+                GoldIconButton(R.drawable.ic_skip_back, "Previous sentence", { player.skipSentence(-1) }, size = 50.dp, round = true)
                 Box(contentAlignment = Alignment.Center) {
-                    GoldIconButton(if (state.playing) R.drawable.ic_pause else R.drawable.ic_play, if (state.playing) "Pause" else "Play", player::toggle, size = 68.dp, finish = Finish.POLISHED)
-                    if (state.waiting) CircularProgressIndicator(Modifier.size(78.dp).semantics { contentDescription = "Preparing speech" }, Sunset.Champagne, 3.dp)
+                    GoldIconButton(if (state.playing) R.drawable.ic_pause else R.drawable.ic_play, if (state.playing) "Pause" else "Play", player::toggle, size = 68.dp, finish = Finish.POLISHED, round = true)
+                    if (state.waiting) CircularProgressIndicator(Modifier.size(78.dp).semantics { contentDescription = "Preparing speech" }, Rose.Bronze, 3.dp)
                 }
-                GoldIconButton(R.drawable.ic_skip_forward, "Next sentence", { player.skipSentence(1) }, size = 50.dp)
-                GoldIconButton(R.drawable.ic_chapter_next, "Next chapter", { player.skipChapter(1) }, size = 44.dp, enabled = state.chapterIndex < document.content.chapters.lastIndex)
+                GoldIconButton(R.drawable.ic_skip_forward, "Next sentence", { player.skipSentence(1) }, size = 50.dp, round = true)
+                GoldIconButton(R.drawable.ic_chapter_next, "Next chapter", { player.skipChapter(1) }, size = 44.dp, enabled = state.chapterIndex < document.content.chapters.lastIndex, round = true)
             }
         }
         val left: @Composable () -> Unit = {
@@ -351,7 +358,7 @@ private fun PlayerDeck(model: AppViewModel, state: PlayerState, document: OpenDo
                     when (sleep) { null -> "Sleep"; SleepTimer.EndOfChapter -> "Chapter"; is SleepTimer.Countdown -> clock(sleep.remainingMs) }, { onDialog(ReaderDialog.Sleep) }, icon = R.drawable.ic_moon,
                     finish = if (sleep != null) Finish.POLISHED else Finish.BURNISHED, compact = true,
                 )
-                GoldIconButton(R.drawable.ic_bookmark, if (bookmarked) "Remove bookmark" else "Bookmark this sentence", { sentence?.let { model.toggleBookmark(document.id, it.start, it.end) } }, size = 42.dp, finish = if (bookmarked) Finish.POLISHED else Finish.BURNISHED)
+                GoldIconButton(R.drawable.ic_bookmark, if (bookmarked) "Remove bookmark" else "Bookmark this sentence", { sentence?.let { model.toggleBookmark(document.id, it.start, it.end) } }, size = 42.dp, finish = if (bookmarked) Finish.POLISHED else Finish.BURNISHED, selected = bookmarked)
                 GoldIconButton(R.drawable.ic_clip, "Save this as audio", onClip, size = 42.dp)
             }
         }

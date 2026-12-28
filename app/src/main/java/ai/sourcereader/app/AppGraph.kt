@@ -25,6 +25,7 @@ import ai.sourcereader.app.voice.DeviceVoiceProvider
 import ai.sourcereader.app.voice.EndpointVoiceProvider
 import ai.sourcereader.app.voice.NeuralVoiceProvider
 import ai.sourcereader.app.voice.QuotaGuard
+import ai.sourcereader.app.voice.SignatureVoices
 import ai.sourcereader.app.voice.VoicePackManager
 import ai.sourcereader.app.voice.VoicePacks
 import ai.sourcereader.app.voice.VoiceRouter
@@ -65,12 +66,18 @@ class AppGraph(private val context: Context) {
                 if (library.records.value.isEmpty()) addWelcome()
                 settings.update { it.copy(seededWelcome = true) }
             }
+            // Version 1.1 stored MUI and ZAY as designed voices; they are now a built-in pack.
+            val old = mapOf("signature:mui" to SignatureVoices.MUI, "signature:zay" to SignatureVoices.ZAY)
+            if (settings.settings.value.designedVoices.any { it.id in old }) {
+                settings.update { it.copy(designedVoices = it.designedVoices.filterNot { voice -> voice.id in old }, narratorId = old[it.narratorId] ?: it.narratorId) }
+            }
         }
         scope.launch {
             router.refresh()
             // Unpacking takes a few seconds, so it starts before anyone presses play.
             runCatching { packs.install(VoicePacks.bundled) }
             router.refresh(NeuralVoiceProvider.ID)
+            runCatching { packs.install(VoicePacks.signature) }
         }
         scope.launch { settings.settings.map { it.designedVoices }.distinctUntilChanged().collect(router::setDesignedVoices) }
         scope.launch {
