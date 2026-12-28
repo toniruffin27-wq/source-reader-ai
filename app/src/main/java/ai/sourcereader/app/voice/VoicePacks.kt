@@ -34,6 +34,8 @@ class VoicePack(
     val sha256: String,
     val sizeMb: Int,
     val voices: List<PackVoice>,
+    /** Terms of the voice itself, shown before download. Only openly licensed voices belong in this catalog. */
+    val license: String,
     val bundled: Boolean = false,
 ) {
     val url: String get() = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$archive.tar.bz2"
@@ -73,8 +75,8 @@ object VoicePacks {
         PackVoice(speaker, name, register, timbre, wpm, range, accent, "en-GB")
 
     private fun single(
-        archive: String, id: String, name: String, language: String, accent: String, register: Register, timbre: String, sha256: String, sizeMb: Int, wpm: Int = 185, range: String = "Balanced",
-    ) = VoicePack(id, name, "One narrator · $accent", ModelFamily.PIPER, archive, sha256, sizeMb, listOf(PackVoice(0, name, register, timbre, wpm, range, accent, language)))
+        archive: String, id: String, name: String, language: String, accent: String, register: Register, timbre: String, sha256: String, sizeMb: Int, license: String, wpm: Int = 185, range: String = "Balanced",
+    ) = VoicePack(id, name, "One narrator · $accent", ModelFamily.PIPER, archive, sha256, sizeMb, listOf(PackVoice(0, name, register, timbre, wpm, range, accent, language)), license)
 
     private val kittenVoices = listOf(
         us(4, "Hugo", M, "Clear tenor", 165, "Expressive"),
@@ -89,14 +91,14 @@ object VoicePacks {
 
     val bundled = VoicePack(
         "kitten-nano", "Studio Eight", "Eight expressive narrators, built in", ModelFamily.KITTEN, "kitten-nano-en-v0_8-int8",
-        "6fa5be852612ce761094ba74ee6123b4fc4acfefa79bf64dc63acae4a83af2fd", 30, kittenVoices, bundled = true,
+        "6fa5be852612ce761094ba74ee6123b4fc4acfefa79bf64dc63acae4a83af2fd", 30, kittenVoices, "Apache 2.0", bundled = true,
     )
 
     val all: List<VoicePack> = listOf(
         bundled,
         VoicePack(
             "kitten-mini", "Studio Eight HD", "The same eight narrators from a larger, richer model", ModelFamily.KITTEN, "kitten-mini-en-v0_8",
-            "518f9b130320f690d5b5476df77bde4215fca67773cda16710318e5081234b9d", 65, kittenVoices,
+            "518f9b130320f690d5b5476df77bde4215fca67773cda16710318e5081234b9d", 65, kittenVoices, "Apache 2.0",
         ),
         VoicePack(
             "kokoro-en", "Grand Narrators", "Eleven audiobook-grade voices. Best on recent tablets", ModelFamily.KOKORO, "kokoro-int8-en-v0_19",
@@ -113,7 +115,7 @@ object VoicePacks {
                 gb(8, "Imogen", F, "Silvery soprano", 186, "Even"),
                 gb(9, "Gideon", M, "Storyteller tenor", 173, "Expressive"),
                 gb(10, "Lewis", M, "Deep bass", 182, "Expressive"),
-            ),
+            ), "Apache 2.0",
         ),
         VoicePack(
             "ensemble", "The Ensemble", "Twelve distinct readers for large casts", ModelFamily.PIPER, "vits-piper-en_US-libritts_r-medium-int8",
@@ -125,26 +127,24 @@ object VoicePacks {
                 us(16, "Gareth", M, "Mellow storyteller", 203, "Expressive"), us(2, "Harlow", F, "Low alto", 220, "Expressive"),
                 us(22, "Ignatius", M, "Deep bass", 197, "Expressive"), us(23, "Josephine", F, "Calm soprano", 166, "Balanced"),
                 us(5, "Kestrel", M, "Firm baritone", 194, "Expressive"), us(1, "Linnea", F, "Crisp alto", 191, "Even"),
-            ),
+            ), "CC BY 4.0",
         ),
-        single("vits-piper-en_US-hfc_female-medium-int8", "hazel", "Hazel", "en-US", "American", F, "Clean and natural", "7c467d19054ddf84056a4887a8be75f5f3b2a5d426637b526953a5e488fec5ce", 21),
-        single("vits-piper-en_US-hfc_male-medium-int8", "everett", "Everett", "en-US", "American", M, "Natural baritone", "a12daed3ba978ffb403dec4afa245d6f114668b370157a022fcc47fa6ca073d8", 21),
-        single("vits-piper-en_US-ryan-high-int8", "ryan", "Ryan", "en-US", "American", M, "Broadcast clarity", "df13fc140db80fd586e98834cad703a8988c1004748daa068dd07a59e502013e", 33),
-        single("vits-piper-en_US-lessac-high-int8", "lessac", "Lessac", "en-US", "American", F, "Measured and precise", "f06e85ae07ca11adae6d3b8cedff4b600fa1181a354f1f86779866b86b2fdb33", 34),
-        single("vits-piper-en_US-norman-medium-int8", "norman", "Norman", "en-US", "American", M, "Seasoned and grave", "cb481a514bc213ccf3899391c0f27fdcc4e4b814ec30496f28089a027b5aa01b", 21),
-        single("vits-piper-en_GB-cori-high-int8", "cori", "Cori", "en-GB", "British", F, "Refined and warm", "115adb9000159c3a90076fff8ba75ae4d26ccbbc749a444a24dc277b0dad872b", 34),
-        single("vits-piper-en_GB-alan-medium-int8", "alan", "Alan", "en-GB", "British", M, "Dry and composed", "f0b2526c9600657141ccbbe412f6159dceedab5bab4ba4e8857d9443acb50de4", 21),
-        single("vits-piper-en_GB-alba-medium-int8", "alba", "Alba", "en-GB", "Scottish", F, "Soft Scottish lilt", "f7581d123ae977f64f3032bb247d4deeac8440e881d918d36fdd36d8f1030fb7", 21),
-        single("vits-piper-en_GB-northern_english_male-medium-int8", "rowan", "Rowan", "en-GB", "Northern English", M, "Earthy and plain-spoken", "9b2afdc8f35426f6b2739f255e67841679a52b56d19ece874a1eae208cb88ad1", 21),
-        single("vits-piper-en_GB-jenny_dioco-medium-int8", "jenny", "Jenny", "en-GB", "Irish", F, "Friendly and bright", "db7ed4edd3c1e28b1afdecd9a77f5cb44db326f687632ffd364be513ec6a11e6", 21),
-        single("vits-piper-de_DE-thorsten-high-int8", "thorsten", "Thorsten", "de-DE", "German", M, "Clear newsreader", "cc6f0abde2b9d5811c9e692b0f625c3de2a0687383fd4a571f547e6dd0ca4823", 34),
-        single("vits-piper-fr_FR-siwis-medium-int8", "siwis", "Siwis", "fr-FR", "French", F, "Light and articulate", "3909cff9b3cfd4820c66aa13bf554315c82e34899c161f0b446ece372bc4b5ec", 21),
-        single("vits-piper-fr_FR-tom-medium-int8", "tom-fr", "Tom", "fr-FR", "French", M, "Steady baritone", "b158f884eb4231b8dddd372c3dc506949630c992a8e48ca692a90323e8bb4e09", 21),
-        single("vits-piper-es_ES-davefx-medium-int8", "dave-es", "Dave", "es-ES", "Castilian Spanish", M, "Clear and direct", "8bb8ac1cefb727caec9bd9c6c3185c673c8b42c53bd29bb25d5a7715dac37125", 21),
-        single("vits-piper-es_MX-claude-high-int8", "claudia", "Claudia", "es-MX", "Mexican Spanish", F, "Warm and clear", "0f9fc9c07d2e17bdc0f5f33a657addae92085da85704cb86a861e59d32f3bbfa", 21),
-        single("vits-piper-it_IT-paola-medium-int8", "paola", "Paola", "it-IT", "Italian", F, "Elegant and clear", "2b975ed305391c056944a4dde67ee754dd824099503a860295bb4c1d724662d8", 21),
-        single("vits-piper-pt_BR-faber-medium-int8", "faber", "Faber", "pt-BR", "Brazilian Portuguese", M, "Smooth baritone", "dbc8b1d7d729fd417ea78a350ed35696c928770ac93513d3f507bd4e88eee3fd", 21),
-        single("vits-piper-hi_IN-priyamvada-medium-int8", "priya", "Priyamvada", "hi-IN", "Hindi", F, "Melodic and clear", "2997c7bbc211e524af83dfdffe7712942f10bd76c079a526af2e09d1f36a92f2", 21),
+        single("vits-piper-en_US-hfc_female-medium-int8", "hazel", "Hazel", "en-US", "American", F, "Clean and natural", "7c467d19054ddf84056a4887a8be75f5f3b2a5d426637b526953a5e488fec5ce", 21, "CC BY-NC-SA 4.0, personal use"),
+        single("vits-piper-en_US-hfc_male-medium-int8", "everett", "Everett", "en-US", "American", M, "Natural baritone", "a12daed3ba978ffb403dec4afa245d6f114668b370157a022fcc47fa6ca073d8", 21, "CC BY-NC-SA 4.0, personal use"),
+        single("vits-piper-en_US-ryan-high-int8", "ryan", "Ryan", "en-US", "American", M, "Broadcast clarity", "df13fc140db80fd586e98834cad703a8988c1004748daa068dd07a59e502013e", 33, "CC BY-NC-SA 4.0, personal use"),
+        single("vits-piper-en_US-norman-medium-int8", "norman", "Norman", "en-US", "American", M, "Seasoned and grave", "cb481a514bc213ccf3899391c0f27fdcc4e4b814ec30496f28089a027b5aa01b", 21, "Public domain"),
+        single("vits-piper-en_GB-cori-high-int8", "cori", "Cori", "en-GB", "British", F, "Refined and warm", "115adb9000159c3a90076fff8ba75ae4d26ccbbc749a444a24dc277b0dad872b", 34, "Public domain"),
+        single("vits-piper-en_GB-alba-medium-int8", "alba", "Alba", "en-GB", "Scottish", F, "Soft Scottish lilt", "f7581d123ae977f64f3032bb247d4deeac8440e881d918d36fdd36d8f1030fb7", 21, "CC BY 4.0"),
+        single("vits-piper-en_GB-northern_english_male-medium-int8", "rowan", "Rowan", "en-GB", "Northern English", M, "Earthy and plain-spoken", "9b2afdc8f35426f6b2739f255e67841679a52b56d19ece874a1eae208cb88ad1", 21, "CC BY-SA 4.0"),
+        single("vits-piper-en_GB-jenny_dioco-medium-int8", "jenny", "Jenny", "en-GB", "Irish", F, "Friendly and bright", "db7ed4edd3c1e28b1afdecd9a77f5cb44db326f687632ffd364be513ec6a11e6", 21, "Free with credit"),
+        single("vits-piper-de_DE-thorsten-high-int8", "thorsten", "Thorsten", "de-DE", "German", M, "Clear newsreader", "cc6f0abde2b9d5811c9e692b0f625c3de2a0687383fd4a571f547e6dd0ca4823", 34, "CC0"),
+        single("vits-piper-fr_FR-siwis-medium-int8", "siwis", "Siwis", "fr-FR", "French", F, "Light and articulate", "3909cff9b3cfd4820c66aa13bf554315c82e34899c161f0b446ece372bc4b5ec", 21, "CC BY 4.0"),
+        single("vits-piper-fr_FR-tom-medium-int8", "tom-fr", "Tom", "fr-FR", "French", M, "Steady baritone", "b158f884eb4231b8dddd372c3dc506949630c992a8e48ca692a90323e8bb4e09", 21, "AGPL 3.0"),
+        single("vits-piper-es_ES-davefx-medium-int8", "dave-es", "Dave", "es-ES", "Castilian Spanish", M, "Clear and direct", "8bb8ac1cefb727caec9bd9c6c3185c673c8b42c53bd29bb25d5a7715dac37125", 21, "CC0"),
+        single("vits-piper-es_MX-claude-high-int8", "claudia", "Claudia", "es-MX", "Mexican Spanish", F, "Warm and clear", "0f9fc9c07d2e17bdc0f5f33a657addae92085da85704cb86a861e59d32f3bbfa", 21, "Apache 2.0"),
+        single("vits-piper-it_IT-paola-medium-int8", "paola", "Paola", "it-IT", "Italian", F, "Elegant and clear", "2b975ed305391c056944a4dde67ee754dd824099503a860295bb4c1d724662d8", 21, "CC0"),
+        single("vits-piper-pt_BR-faber-medium-int8", "faber", "Faber", "pt-BR", "Brazilian Portuguese", M, "Smooth baritone", "dbc8b1d7d729fd417ea78a350ed35696c928770ac93513d3f507bd4e88eee3fd", 21, "CC0"),
+        single("vits-piper-hi_IN-priyamvada-medium-int8", "priya", "Priyamvada", "hi-IN", "Hindi", F, "Melodic and clear", "2997c7bbc211e524af83dfdffe7712942f10bd76c079a526af2e09d1f36a92f2", 21, "CC BY-NC-SA 4.0, personal use"),
     )
 
     fun find(id: String): VoicePack? = all.firstOrNull { it.id == id }

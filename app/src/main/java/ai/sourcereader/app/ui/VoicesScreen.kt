@@ -169,6 +169,7 @@ private fun PackCard(pack: VoicePack, state: PackState, model: AppViewModel) {
     GlassCard(Modifier.fillMaxWidth(), corner = 22.dp, padding = 15.dp) {
         Text(pack.title, style = Type.Subheading)
         Text("${pack.summary} · ${pack.sizeMb} MB", style = Type.Small, color = LocalPalette.current.sand, minLines = 2, maxLines = 2)
+        Text("Licence: ${pack.license}", style = Type.Small, color = LocalPalette.current.sand)
         Box(Modifier.padding(top = 10.dp)) {
             when (state) {
                 PackState.Installed -> if (pack.bundled) StatusLabel("Built in") else GoldButton("Remove", { model.removePack(pack) }, icon = R.drawable.ic_trash, finish = Finish.BURNISHED, compact = true)
