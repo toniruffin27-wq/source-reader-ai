@@ -12,10 +12,10 @@ Pushing a tag such as `v1.0.0` builds, tests and publishes a release. Every [Act
 
 | File | For |
 |---|---|
-| `app-arm64-v8a-release.apk` | Almost every current tablet and phone (about 79 MB) |
+| `app-arm64-v8a-release.apk` | Almost every current tablet and phone (about 180 MB) |
 | `app-armeabi-v7a-release.apk` | Older 32-bit devices |
 | `app-x86_64-release.apk` | Emulators and Chromebooks |
-| `app-universal-release.apk` | Any of them, at about twice the size |
+| `app-universal-release.apk` | Any of them, at about 240 MB |
 
 Needs Android 8.0 or later. Ten voices, including MUI and ZAY, are inside the APK, so it speaks with no network from the first launch.
 
