@@ -51,18 +51,37 @@ class NeuralVoiceProvider(private val packs: VoicePackManager) : VoiceProvider {
     private fun clone(engine: OfflineTts, speaker: Int, request: SpeechRequest): Pcm {
         val reference = references.getOrPut(speaker) { Wav.read(packs.asset(SignatureVoices.reference(speaker))) }
         val text = SignatureVoices.prepare(request.text)
+        if (text.none(Char::isLetterOrDigit)) throw VoiceUnavailable("Nothing to say.")
+        val parts = SignatureVoices.pieces(text).mapIndexed { i, piece ->
+            val take = take(engine, speaker, reference, piece, request.voice.name)
+            if (i == 0) take else Pcm.concat(listOf(Pcm.silence(90, take.rate), take), take.rate)
+        }
+        return Dsp.stretch(Pcm.concat(parts, parts.first().rate), request.rate.coerceIn(0.7f, 1.4f))
+    }
+
+    private fun take(engine: OfflineTts, speaker: Int, reference: Pcm, text: String, name: String): Pcm {
         var best: Pcm? = null
+        var bestStrain = Float.MAX_VALUE
         for (attempt in 0 until 3) {
             val config = GenerationConfig(
-                referenceAudio = reference.samples, referenceSampleRate = reference.rate, numSteps = 5,
-                extra = mapOf("temperature" to "0.3", "seed" to (11 + attempt * 7 + speaker).toString(), "max_frames" to SignatureVoices.maxFrames(text).toString(), "max_reference_audio_len" to "12"),
+                silenceScale = 1f, referenceAudio = reference.samples, referenceSampleRate = reference.rate, numSteps = 5,
+                extra = mapOf(
+                    "temperature" to "0.3", "seed" to (11 + attempt * 7 + speaker).toString(), "max_frames" to SignatureVoices.maxFrames(text).toString(),
+                    "max_reference_audio_len" to SignatureVoices.REFERENCE_SECONDS.toString(), "min_char_in_sentence" to "1000", "max_char_in_sentence" to "1000",
+                ),
             )
             val audio = engine.generateWithConfig(text, config)
             val pcm = Pcm(audio.samples, audio.sampleRate)
-            if (SignatureVoices.plausible(text, pcm)) return Dsp.stretch(pcm, request.rate.coerceIn(0.7f, 1.4f))
-            if (best == null && pcm.samples.isNotEmpty()) best = pcm
+            val strain = SignatureVoices.strain(text, pcm, speaker)
+            if (strain < bestStrain) {
+                best = pcm
+                bestStrain = strain
+            }
+            if (strain <= 1f) break
         }
-        return best?.let { Dsp.stretch(it, request.rate.coerceIn(0.7f, 1.4f)) } ?: throw VoiceUnavailable("${request.voice.name} could not speak that.")
+        // A take that is still silent or badly off goes to the router's stand-in voice.
+        if (best == null || bestStrain > 3f) throw VoiceUnavailable("$name could not speak that.")
+        return Dsp.trimSilence(SignatureVoices.tighten(best))
     }
 
     suspend fun unload(pack: VoicePack) = lock.withLock { engines.remove(pack.id)?.release() }

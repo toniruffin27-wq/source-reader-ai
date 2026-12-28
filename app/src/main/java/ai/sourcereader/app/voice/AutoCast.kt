@@ -29,13 +29,13 @@ object AutoCast {
         return roles + added + footnotes + headings
     }
 
-    /** Casts the whole document with MUI and ZAY alone. */
+    /** Casts the whole document with MUI and KAY alone. */
     fun duet(detected: List<CharacterMapping>, narratorId: String): List<CharacterMapping> {
-        val other = if (narratorId == SignatureVoices.MUI) SignatureVoices.ZAY else SignatureVoices.MUI
+        val other = if (narratorId == SignatureVoices.MUI) SignatureVoices.KAY else SignatureVoices.MUI
         val roles = detected.filter { it.name !in Role.reserved }.mapIndexed { i, character ->
             val voice = when (character.register) {
                 Register.MASCULINE -> SignatureVoices.MUI
-                Register.FEMININE -> SignatureVoices.ZAY
+                Register.FEMININE -> SignatureVoices.KAY
                 Register.NEUTRAL -> if (i % 2 == 0) other else narratorId
             }
             character.copy(voiceId = voice, automatic = false)

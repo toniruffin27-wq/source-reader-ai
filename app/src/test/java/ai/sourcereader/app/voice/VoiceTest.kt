@@ -123,18 +123,25 @@ class VoiceTest {
     }
 
     @Test
-    fun muiAndZayAreSeparateBuiltInVoices() {
+    fun muiAndKayAreSeparateBuiltInVoices() {
         val mui = catalog.single { it.id == SignatureVoices.MUI }
-        val zay = catalog.single { it.id == SignatureVoices.ZAY }
+        val kay = catalog.single { it.id == SignatureVoices.KAY }
         assertEquals("MUI" to Register.MASCULINE, mui.name to mui.register)
-        assertEquals("ZAY" to Register.FEMININE, zay.name to zay.register)
+        assertEquals("KAY" to Register.FEMININE, kay.name to kay.register)
         assertTrue(VoicePacks.signature.bundled)
         assertEquals("Chapter One.", SignatureVoices.prepare("Chapter One"))
-        assertEquals("\"Go.\"", SignatureVoices.prepare("“Go.”"))
-        assertTrue(SignatureVoices.plausible("Hello there.", Pcm(FloatArray(24_000), 24_000)))
-        assertTrue(!SignatureVoices.plausible("No.", Pcm(FloatArray(24_000 * 10), 24_000)))
+        assertEquals("Go.", SignatureVoices.prepare("“Go.”"))
+        assertEquals("Come on.", SignatureVoices.prepare("“Come on,”"))
+        assertEquals("Chapter One, The Lamp.", SignatureVoices.prepare("Chapter One: The Lamp"))
+        assertEquals("In nineteen ninety-eight it cost fifteen dollars.", SignatureVoices.prepare("In 1998 it cost $15."))
+        assertEquals("At 3:30.", SignatureVoices.prepare("At 3:30."))
+        val long = "Lamplighters in some harbour towns kept their rounds well into the last century, long after most cities had changed to electric light."
+        assertEquals(listOf("Lamplighters in some harbour towns kept their rounds well into the last century,", "long after most cities had changed to electric light."), SignatureVoices.pieces(long))
+        assertTrue(SignatureVoices.plausible("Hello there.", Pcm(FloatArray(14_400) { 0.2f }, 24_000)))
+        assertTrue(!SignatureVoices.plausible("Hello there.", Pcm(FloatArray(14_400), 24_000)))
+        assertTrue(!SignatureVoices.plausible("No.", Pcm(FloatArray(24_000 * 10) { 0.2f }, 24_000)))
         val duet = AutoCast.duet(listOf(CharacterMapping("Mira", register = Register.FEMININE), CharacterMapping("Jonah", register = Register.MASCULINE)), SignatureVoices.MUI).associateBy { it.name }
-        assertEquals(SignatureVoices.ZAY, duet.getValue("Mira").voiceId)
+        assertEquals(SignatureVoices.KAY, duet.getValue("Mira").voiceId)
         assertEquals(SignatureVoices.MUI, duet.getValue("Jonah").voiceId)
     }
 

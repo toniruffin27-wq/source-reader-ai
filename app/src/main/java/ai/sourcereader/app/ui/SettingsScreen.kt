@@ -115,7 +115,7 @@ private fun About() {
     Text("Source AI Reader ${BuildConfig.VERSION_NAME}", Modifier.padding(top = 6.dp))
     Text(
         "Your library, notes and audio stay on this tablet. The app connects only when you open a link, search, download a voice, or use a server you added.\n\n" +
-            "Speech runs on sherpa-onnx with the open KittenTTS, Kokoro, Piper and Pocket TTS (Kyutai, CC BY 4.0) voices. MUI and ZAY are synthetic voices designed with Qwen3-TTS. Type is set in Allura, Literata, Hanken Grotesk, Atkinson Hyperlegible and OpenDyslexic. Icons are from Phosphor.",
+            "Speech runs on sherpa-onnx with the open KittenTTS, Kokoro, Piper and Pocket TTS (Kyutai, CC BY 4.0) voices. MUI and KAY are cloned from recordings supplied by their creator. Type is set in Allura, Literata, Hanken Grotesk, Atkinson Hyperlegible and OpenDyslexic. Icons are from Phosphor.",
         Modifier.padding(top = 6.dp), style = Type.Small, color = LocalPalette.current.sand,
     )
 }

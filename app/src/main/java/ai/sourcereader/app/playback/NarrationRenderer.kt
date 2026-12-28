@@ -95,7 +95,7 @@ class NarrationRenderer(private val router: VoiceRouter, private val cache: Audi
     private fun CachedClip.shifted(by: Int) = CachedClip(file, timings.copy(words = timings.words.map { it.copy(start = it.start + by, end = it.end + by) }))
 
     companion object {
-        private const val VERSION = 3
+        private const val VERSION = 4
         const val RATE = Dsp.STUDIO_RATE
         private const val TARGET_WPM = 165f
         private const val VOICE_CHANGE_MS = 110

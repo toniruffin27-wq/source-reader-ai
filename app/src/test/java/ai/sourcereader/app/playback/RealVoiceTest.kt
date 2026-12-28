@@ -34,7 +34,10 @@ class RealVoiceTest {
     fun theStoryIsSpokenByItsWholeCastWithTimings() = run(null)
 
     @Test
-    fun muiAndZayReadTheStoryAsADuet() = run(SignatureVoices.MUI)
+    fun muiAndKayReadTheStoryAsADuet() = run(SignatureVoices.MUI)
+
+    @Test
+    fun kayNarratesTheStory() = run(SignatureVoices.KAY)
 
     private fun run(duet: String?) {
         val library = System.getenv("REAL_VOICE_LIB")
@@ -51,7 +54,7 @@ class RealVoiceTest {
 
     private suspend fun render(duet: String?) {
         val graph = ApplicationProvider.getApplicationContext<SourceReaderApplication>().graph
-        val out = File((System.getenv("REAL_VOICE_OUT") ?: "build/real-voice") + if (duet != null) "-duet" else "").apply { mkdirs() }
+        val out = File((System.getenv("REAL_VOICE_OUT") ?: "build/real-voice") + if (duet == SignatureVoices.KAY) "-kay" else if (duet != null) "-duet" else "").apply { mkdirs() }
         val record = graph.library.records.first { it.isNotEmpty() }.single()
         graph.router.catalog.first { it.isNotEmpty() }
         val content = graph.library.content(record.id)

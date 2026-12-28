@@ -81,10 +81,10 @@ for pack, archive, speakers, language in packs():
     engine = load(folder)
     for speaker in speakers:
         if pack == "signature":
-            reference, rate = soundfile.read(ROOT / "app/src/main/assets/voices" / ("mui.wav" if speaker == 0 else "zay.wav"), dtype="float32")
+            reference, rate = soundfile.read(ROOT / "app/src/main/assets/voices" / ("mui.wav" if speaker == 0 else "kay.wav"), dtype="float32")
             generation = sherpa_onnx.GenerationConfig()
             generation.reference_audio, generation.reference_sample_rate, generation.num_steps = reference, rate, 5
-            generation.extra = {"temperature": "0.3", "seed": str(11 + speaker), "max_frames": "140", "max_reference_audio_len": "12"}
+            generation.extra = {"temperature": "0.3", "seed": str(11 + speaker), "max_frames": "140", "max_reference_audio_len": "14", "min_char_in_sentence": "1000", "max_char_in_sentence": "1000"}
             audio = engine.generate(LINES[language], generation)
         else:
             audio = engine.generate(LINES[language], sid=speaker, speed=1.0)
