@@ -1,64 +1,104 @@
-# Source Reader AI
+# Source A.I Reader
 
-An original Android research and read-aloud reader for phones and tablets. It combines local document ingestion and Android TTS with an optional self-hosted/open endpoint adapter and research search connectors. The interface uses a free, open Deep Sunset Gold design system.
+<img src="assets/source-ai-reader-icon.svg" width="120" alt="Faceted gold star around an open book">
 
-## Stack
+A tablet-first Android app that reads anything aloud with expressive neural voices that run on the device. Every feature is unlocked. There are no accounts, prices, ads, trials or required servers.
 
-- Android: Kotlin, Jetpack Compose, Material 3, Media3, Android TextToSpeech
-- Optional API: Node.js 20+ (built-in modules only), with open/self-hosted TTS and research provider credentials kept server-side
-- Storage: app-private files and SharedPreferences for the MVP; no account or cloud sync required
+## Install
 
-## Build and run
+Each successful [Actions run](../../actions/workflows/android.yml) has a `source-ai-reader-apks` artifact.
 
-Install JDK 17 and Android SDK Platform 35, then:
+| File | For |
+|---|---|
+| `app-arm64-v8a-release.apk` | Almost every current tablet and phone (about 79 MB) |
+| `app-armeabi-v7a-release.apk` | Older 32-bit devices |
+| `app-x86_64-release.apk` | Emulators and Chromebooks |
+| `app-universal-release.apk` | Any of them, at about twice the size |
+
+Needs Android 8.0 or later. Eight voices are inside the APK, so it speaks with no network from the first launch.
+
+## Build
+
+Needs JDK 17 and Android SDK Platform 35.
 
 ```sh
-./gradlew testDebugUnitTest assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleRelease
+adb install -r app/build/outputs/apk/release/app-arm64-v8a-release.apk
 ```
 
-In Android Studio, open this folder and run the `app` configuration. The app works without the optional server using Android's installed TTS voices.
+The first build downloads the speech runtime and the built-in voice pack, and checks each against a pinned SHA-256.
 
-### Optional voice/search server
+Release APKs use the local debug key so they can be sideloaded. Android only accepts an update signed with the same key, so set your own before you hand the app to anyone:
+
+```sh
+export SOURCE_READER_KEYSTORE=/path/to/release.jks
+export SOURCE_READER_KEYSTORE_PASSWORD=...
+export SOURCE_READER_KEY_ALIAS=...
+export SOURCE_READER_KEY_PASSWORD=...
+```
+
+### Termux
+
+Google publishes Android build tools for desktop processors only. On an ARM tablet you must supply an ARM build of `aapt2` and an installed SDK Platform 35. This route has not been tested here; the Actions artifact is the dependable way to get the app onto a tablet without a computer.
+
+```sh
+pkg install git openjdk-17 aapt2
+export ANDROID_HOME="$HOME/android-sdk"
+./gradlew assembleRelease -Pandroid.aapt2FromMavenOverride="$PREFIX/bin/aapt2"
+```
+
+## Test
+
+```sh
+./gradlew testDebugUnitTest lintDebug
+node --test server/test/*.test.mjs
+```
+
+Set `SCREENSHOTS=/some/folder` on the first command to save a picture of every screen.
+
+## What it does
+
+| Area | Where to find it |
+|---|---|
+| Paste or write, with pause, emphasis, slow and soft buttons | Home |
+| Open PDF, EPUB, DOCX, TXT, Markdown or HTML; paste a link; scan pages; read photos | Home, or share to the app |
+| Search OpenAlex, Crossref, Semantic Scholar, arXiv, Europe PMC and Wikipedia; queue a result with its citation | Research |
+| See exactly what cleaning removed from a document | Library, document details |
+| Filter voices by accent, timbre, pace, language and range; hear each one before downloading | Voices |
+| Describe a narrator in words, then fine-tune it with sliders | Voices, Design |
+| Give each character, footnotes and headings their own voice | Reader, Cast |
+| Correct who says a line, change its delivery, or fix a pronunciation | Reader, touch and hold text |
+| Bookmarks, highlights, notes and saved clips | Reader, Marks |
+| 0.25× to 4× speed, sentence and chapter skip, sleep timer | Reader, player bar |
+| Prepare for offline, or export as M4A or WAV | Reader, Contents |
+| Words, names, acronyms and patterns, everywhere or in one document | Dictionary |
+| Pauses, cadence, breaths, loudness, type, contrast, motion, storage, voice servers | Settings |
+
+## Optional: your own servers
+
+Nothing here is needed. In Settings you can add:
+
+- **A voice server** that offers `POST /v1/audio/speech` and `GET /v1/audio/voices`. Many open-weight speech servers do.
+- **The bridge in [`server/`](server/)**, which puts a token, quotas and named presets in front of such a server. It needs only Node.js 20 or later:
 
 ```sh
 cd server
 cp .env.example .env
-# Generate a token and place it in READER_API_TOKEN in .env.
-openssl rand -hex 32
-# Add provider keys and, optionally, VOICE_PRESETS_FILE. Never commit .env.
-node --test
 node --env-file=.env index.mjs
 ```
 
-For Android emulator development, set `HOST=0.0.0.0`, use the generated token in the app, and set the API URL to `http://10.0.2.2:8787`. The app accepts HTTP only for that emulator host. Use HTTPS for physical devices and deployments. The server refuses to bind to a non-loopback address without `READER_API_TOKEN`. Provider API keys belong only in the server environment, never in the APK.
+- **A language model** with `/v1/chat/completions`. It may only point at leftover clutter; it cannot change a word of the text.
 
-### Termux (optional)
+Plain HTTP is accepted for addresses on your own network. Anything else must be HTTPS.
 
-Termux can build the APK only if an Android SDK/platform 35 is already installed and configured:
+## Licences
 
-```sh
-pkg install git openjdk-17
-git clone https://github.com/toniruffin27-wq/source-reader-ai.git
-cd source-reader-ai
-export JAVA_HOME="$PREFIX/lib/jvm/java-17-openjdk"
-export ANDROID_HOME="$HOME/android-sdk"
-export ANDROID_SDK_ROOT="$ANDROID_HOME"
-./gradlew testDebugUnitTest assembleDebug
-```
+The voices are free to use, but they come from different projects with different terms. Each download shows its licence first.
 
-For a tablet-only setup without a local Android SDK, use Android Studio or the GitHub Actions build. On a successful workflow run, download `source-reader-ai-debug-apk` from the run's **Artifacts** section and install the APK.
+- Studio Eight (built in), Studio Eight HD and Grand Narrators: Apache 2.0.
+- Hazel, Everett, Ryan and Priyamvada: CC BY-NC-SA 4.0. Remove these from `VoicePacks.kt` if you ever sell the app.
+- The others are public domain, CC0, CC BY, CC BY-SA, Apache or AGPL, as listed in [`VoicePacks.kt`](app/src/main/java/ai/sourcereader/app/voice/VoicePacks.kt).
 
-## MVP features
+The speech runtime, sherpa-onnx, is Apache 2.0 but includes espeak-ng, which is GPL 3.0. Publish your source code if you distribute the APK.
 
-- Import PDF, EPUB, DOCX, TXT, Markdown, and HTML with page/line cleanup; scan a page image with OCR; import a URL using reader-mode extraction.
-- Compose or paste text, keep a local library, search free Crossref/OpenAlex/Semantic Scholar/arXiv connectors, and open Google Scholar or web search in a browser.
-- Switch between Android's installed offline voices and optional open/self-hosted voices; preview voices, save a document narrator, use pronunciation replacements, and fall back to local TTS if an endpoint is unavailable.
-- Read-along highlighting, speed 0.25×–4×, chapter skip, bookmarks, notes, highlights, sleep timer, high contrast, dyslexia-friendly type, cached cloud audio, and Media3 background playback/notification.
-- Search results preserve title, authors, date, DOI, abstract, and source URL. Search providers that require keys are proxied by the optional server.
-
-The MVP does not bundle proprietary voice models or provider keys. Local voice design profiles are saved on-device; compatible open/self-hosted endpoints can consume the profile prompt.
-
-## Configuration
-
-See [`server/.env.example`](server/.env.example) for the API-key schema and quotas, and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for module layout, trust boundaries, feature architecture, and follow-on implementation plan.
+The design, data formats and extension points are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
