@@ -21,6 +21,9 @@ import ai.sourcereader.app.voice.AutoCast
 import ai.sourcereader.app.voice.VoicePack
 import android.app.Application
 import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.File
@@ -40,7 +43,7 @@ enum class Sheet { SEARCH, QUEUE }
 
 data class Toast(val id: Long, val text: String, val action: String? = null, val onAction: () -> Unit = {})
 
-data class SearchState(val query: String = "", val busy: Boolean = false, val outcome: SearchOutcome? = null, val enabled: Set<String> = emptySet(), val queued: Map<String, String> = emptyMap(), val fetching: Set<String> = emptySet())
+data class SearchState(val busy: Boolean = false, val outcome: SearchOutcome? = null, val enabled: Set<String> = emptySet(), val queued: Map<String, String> = emptyMap(), val fetching: Set<String> = emptySet())
 
 data class UiState(val screen: Screen = Screen.HOME, val readerOpen: Boolean = false, val sheet: Sheet? = null, val working: String? = null, val scanPages: List<Uri> = emptyList(), val export: Float? = null, val finishedExport: Pair<File, ExportFormat>? = null)
 
@@ -320,20 +323,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     // region Research
 
-    fun setQuery(query: String) = mutableSearch.update { it.copy(query = query) }
+    /** Compose state, not a flow: text fields lose characters when their value comes back late. */
+    var query by mutableStateOf("")
 
     fun toggleConnector(name: String) = mutableSearch.update { it.copy(enabled = if (name in it.enabled) it.enabled - name else it.enabled + name) }
 
     fun runSearch() {
         val state = search.value
-        if (state.query.isBlank()) return
+        val query = query.trim()
+        if (query.isEmpty()) return
         if (state.enabled.isEmpty()) return say("Turn on at least one source.")
         // Pasting a link into search should simply open it.
-        if (state.query.trim().matches(Regex("https?://\\S+"))) return importLink(state.query)
+        if (query.matches(Regex("https?://\\S+"))) return importLink(query)
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
             mutableSearch.update { it.copy(busy = true, outcome = null) }
-            val outcome = graph.research.search(state.query, state.enabled)
+            val outcome = graph.research.search(query, state.enabled)
             mutableSearch.update { it.copy(busy = false, outcome = outcome) }
         }
     }

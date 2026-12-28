@@ -63,6 +63,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.CacheDrawScope
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -336,9 +338,9 @@ fun ToggleRow(title: String, detail: String, checked: Boolean, onChange: (Boolea
 fun GoldField(
     value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, placeholder: String = "", singleLine: Boolean = true, minHeight: Dp = 52.dp, secret: Boolean = false,
     keyboard: KeyboardOptions = KeyboardOptions.Default, onDone: (() -> Unit)? = null, trailing: @Composable (() -> Unit)? = null,
-) = FieldFrame(label, modifier, minHeight, value.isEmpty(), placeholder, singleLine, trailing) { interaction ->
+) = FieldFrame(label, modifier, minHeight, value.isEmpty(), placeholder, singleLine, trailing) { interaction, focus ->
     BasicTextField(
-        value, onChange, Modifier.fillMaxWidth().semantics { contentDescription = label }, textStyle = Type.Body.copy(color = LocalPalette.current.ivory), singleLine = singleLine, cursorBrush = SolidColor(Sunset.Champagne),
+        value, onChange, focus.fillMaxWidth().semantics { contentDescription = label }, textStyle = Type.Body.copy(color = LocalPalette.current.ivory), singleLine = singleLine, cursorBrush = SolidColor(Sunset.Champagne),
         visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None, keyboardOptions = keyboard, keyboardActions = KeyboardActions { onDone?.invoke() }, interactionSource = interaction,
     )
 }
@@ -346,9 +348,9 @@ fun GoldField(
 /** Field that exposes its selection, used by the composer so markup can wrap chosen words. */
 @Composable
 fun GoldEditor(value: TextFieldValue, onChange: (TextFieldValue) -> Unit, label: String, placeholder: String, modifier: Modifier = Modifier, minHeight: Dp = 150.dp, maxHeight: Dp = 320.dp) =
-    FieldFrame(label, modifier, minHeight, value.text.isEmpty(), placeholder, false, null) { interaction ->
+    FieldFrame(label, modifier, minHeight, value.text.isEmpty(), placeholder, false, null) { interaction, focus ->
         BasicTextField(
-            value, onChange, Modifier.fillMaxWidth().heightIn(max = maxHeight).semantics { contentDescription = label },
+            value, onChange, focus.fillMaxWidth().heightIn(max = maxHeight).semantics { contentDescription = label },
             textStyle = Type.Body.copy(color = LocalPalette.current.ivory, fontFamily = Type.Literata, fontSize = Type.Heading.fontSize * 0.86f, lineHeight = Type.Heading.lineHeight * 1.05f),
             cursorBrush = SolidColor(Sunset.Champagne), interactionSource = interaction,
         )
@@ -356,20 +358,23 @@ fun GoldEditor(value: TextFieldValue, onChange: (TextFieldValue) -> Unit, label:
 
 @Composable
 private fun FieldFrame(
-    label: String, modifier: Modifier, minHeight: Dp, empty: Boolean, placeholder: String, singleLine: Boolean, trailing: @Composable (() -> Unit)?, input: @Composable (MutableInteractionSource) -> Unit,
+    label: String, modifier: Modifier, minHeight: Dp, empty: Boolean, placeholder: String, singleLine: Boolean, trailing: @Composable (() -> Unit)?, input: @Composable (MutableInteractionSource, Modifier) -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
+    val requester = remember { FocusRequester() }
     Column(modifier) {
         Text(label, Modifier.padding(start = 6.dp, bottom = 6.dp), style = Type.Small, color = LocalPalette.current.sand)
         Row(
             Modifier.fillMaxWidth().heightIn(min = minHeight).background(Color(0x9E0A0511), RoundedCornerShape(20.dp))
-                .border(if (focused) 2.dp else 1.dp, if (focused) Metal.Rim else SolidColor(LocalPalette.current.hairline), RoundedCornerShape(20.dp)).padding(horizontal = 17.dp, vertical = 12.dp),
+                .border(if (focused) 2.dp else 1.dp, if (focused) Metal.Rim else SolidColor(LocalPalette.current.hairline), RoundedCornerShape(20.dp))
+                // The whole frame is the target, not just the line of text inside it.
+                .pointerInput(Unit) { detectTapGestures { requester.requestFocus() } }.padding(horizontal = 17.dp, vertical = 12.dp),
             Arrangement.spacedBy(10.dp), if (singleLine) Alignment.CenterVertically else Alignment.Top,
         ) {
             Box(Modifier.weight(1f), if (singleLine) Alignment.CenterStart else Alignment.TopStart) {
                 if (empty) Text(placeholder, color = LocalPalette.current.sand.copy(alpha = 0.82f), maxLines = if (singleLine) 1 else 4, overflow = TextOverflow.Ellipsis)
-                input(interaction)
+                input(interaction, Modifier.focusRequester(requester))
             }
             trailing?.invoke()
         }

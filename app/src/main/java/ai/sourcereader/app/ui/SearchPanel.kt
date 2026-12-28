@@ -41,8 +41,8 @@ fun ColumnScope.SearchPanel(model: AppViewModel) {
         model.runSearch()
     }
     GoldField(
-        state.query, model::setQuery, "Topic, author, title, DOI or a link", placeholder = "sleep and memory consolidation", onDone = ::run, keyboard = KeyboardOptions(imeAction = ImeAction.Search),
-        trailing = { GoldIconButton(R.drawable.ic_search, "Search", ::run, size = 40.dp, finish = Finish.POLISHED, enabled = state.query.isNotBlank()) },
+        model.query, { model.query = it }, "Topic, author, title, DOI or a link", placeholder = "sleep and memory consolidation", onDone = ::run, keyboard = KeyboardOptions(imeAction = ImeAction.Search),
+        trailing = { GoldIconButton(R.drawable.ic_search, "Search", ::run, size = 40.dp, finish = Finish.POLISHED, enabled = model.query.isNotBlank()) },
     )
     FlowRow(Modifier.padding(vertical = 14.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
         model.connectors.forEach { name -> GoldChip(name, name in state.enabled, { model.toggleConnector(name) }) }

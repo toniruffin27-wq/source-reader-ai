@@ -19,7 +19,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -76,9 +78,9 @@ private fun Cleaning(model: AppViewModel, settings: ReaderSettings) {
     val cleanup = settings.cleanupModel
     ToggleRow("Second opinion from your own language model", "Optional. A model you run points out leftover page clutter. It can never rewrite text.", cleanup.enabled) { on -> model.updateSettings { it.copy(cleanupModel = it.cleanupModel.copy(enabled = on)) } }
     if (cleanup.enabled) Column(Modifier.padding(top = 8.dp), Arrangement.spacedBy(12.dp)) {
-        GoldField(cleanup.url, { value -> model.updateSettings { it.copy(cleanupModel = it.cleanupModel.copy(url = value.trim())) } }, "Address of a server with /v1/chat/completions", placeholder = "http://192.168.1.20:11434")
-        GoldField(cleanup.model, { value -> model.updateSettings { it.copy(cleanupModel = it.cleanupModel.copy(model = value.trim())) } }, "Model name")
-        GoldField(cleanup.token, { value -> model.updateSettings { it.copy(cleanupModel = it.cleanupModel.copy(token = value.trim())) } }, "Access token, if it needs one", secret = true)
+        SavedField(cleanup.url, { value -> model.updateSettings { it.copy(cleanupModel = it.cleanupModel.copy(url = value.trim())) } }, "Address of a server with /v1/chat/completions", placeholder = "http://192.168.1.20:11434")
+        SavedField(cleanup.model, { value -> model.updateSettings { it.copy(cleanupModel = it.cleanupModel.copy(model = value.trim())) } }, "Model name")
+        SavedField(cleanup.token, { value -> model.updateSettings { it.copy(cleanupModel = it.cleanupModel.copy(token = value.trim())) } }, "Access token, if it needs one", secret = true)
     }
 }
 
@@ -99,8 +101,8 @@ private fun Storage(model: AppViewModel, settings: ReaderSettings) {
 @Composable
 private fun Research(model: AppViewModel, settings: ReaderSettings) {
     SectionTitle("Research sources", detail = "Search works without keys. These two services give free keys that raise their shared limits.")
-    GoldField(settings.openAlexKey, { value -> model.updateSettings { it.copy(openAlexKey = value.trim()) } }, "OpenAlex key (optional)", Modifier.padding(top = 10.dp), secret = true)
-    GoldField(settings.semanticScholarKey, { value -> model.updateSettings { it.copy(semanticScholarKey = value.trim()) } }, "Semantic Scholar key (optional)", Modifier.padding(top = 10.dp), secret = true)
+    SavedField(settings.openAlexKey, { value -> model.updateSettings { it.copy(openAlexKey = value.trim()) } }, "OpenAlex key (optional)", Modifier.padding(top = 10.dp), secret = true)
+    SavedField(settings.semanticScholarKey, { value -> model.updateSettings { it.copy(semanticScholarKey = value.trim()) } }, "Semantic Scholar key (optional)", Modifier.padding(top = 10.dp), secret = true)
 }
 
 @Composable
@@ -112,4 +114,14 @@ private fun About() {
             "Speech runs on sherpa-onnx with the open KittenTTS, Kokoro and Piper voices. Type is set in Grenze Gotisch, Literata, Hanken Grotesk, Atkinson Hyperlegible and OpenDyslexic. Icons are from Phosphor.",
         Modifier.padding(top = 6.dp), style = Type.Small, color = LocalPalette.current.sand,
     )
+}
+
+/** Keeps what is being typed locally and saves alongside, so slow storage can never eat a keystroke. */
+@Composable
+private fun SavedField(initial: String, onSave: (String) -> Unit, label: String, modifier: Modifier = Modifier, placeholder: String = "", secret: Boolean = false) {
+    var text by rememberSaveable { mutableStateOf(initial) }
+    GoldField(text, {
+        text = it
+        onSave(it)
+    }, label, modifier, placeholder, secret = secret)
 }
