@@ -145,6 +145,7 @@ private fun VoiceCard(voice: VoiceProfile, narrating: Boolean, favorite: Boolean
             Column(Modifier.weight(1f)) {
                 Text(voice.name, style = Type.Heading.copy(fontSize = Type.Heading.fontSize * 0.92f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(describe(voice), style = Type.Small, color = LocalPalette.current.sand, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (pack != null && !voice.installed) Text("Licence: ${pack.license}", style = Type.Small, color = LocalPalette.current.sand, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {

@@ -65,7 +65,7 @@ Set `SCREENSHOTS=/some/folder` on the first command to save a picture of every s
 | Search OpenAlex, Crossref, Semantic Scholar, arXiv, Europe PMC and Wikipedia; queue a result with its citation | Research |
 | See exactly what cleaning removed from a document | Library, document details |
 | Filter voices by accent, timbre, pace, language and range; hear each one before downloading | Voices |
-| Describe a narrator in words, then fine-tune it with sliders | Voices, Design |
+| Describe a narrator in words, then fine-tune it with sliders | Voices, Voice design |
 | Give each character, footnotes and headings their own voice | Reader, Cast |
 | Correct who says a line, change its delivery, or fix a pronunciation | Reader, touch and hold text |
 | Bookmarks, highlights, notes and saved clips | Reader, Marks |
