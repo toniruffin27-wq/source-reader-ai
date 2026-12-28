@@ -112,6 +112,12 @@ class TextCleanerTest {
     }
 
     @Test
+    fun aSinglePhotographedPageLosesItsHeaderAndNumber() {
+        val page = listOf(line("THE HARBOUR LIGHTS", 0.04f, 6f), line("The Keeper", 0.15f, 16f, 3f), line("Every evening he climbed the steps.", 0.3f, gap = 3f), line("He never hurried.", 0.36f), line("42", 0.94f, 10f, 9f))
+        assertEquals(listOf("The Keeper", "Every evening he climbed the steps. He never hurried."), texts(TextCleaner.cleanPages(listOf(page))))
+    }
+
+    @Test
     fun poetryAndScriptsKeepTheirLineBreaksWhenSeparated() {
         assertEquals(listOf("MIRA: Who is there?", "JONAH: Only me."), texts(TextCleaner.cleanPlain("MIRA: Who is there?\n\nJONAH: Only me.")))
     }

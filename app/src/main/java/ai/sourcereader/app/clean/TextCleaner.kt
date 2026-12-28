@@ -105,7 +105,10 @@ object TextCleaner {
                 val reason = when {
                     explicitPageNumber.matches(line.text) || edge && pages.size > 1 && pageNumber.matches(line.text) ||
                         (pageIndex to index) in sequential -> RemovalReason.PAGE_NUMBER
+                    line.top > 0.9f && pageNumber.matches(line.text) -> RemovalReason.PAGE_NUMBER
                     furnitureKey(line.text) in furniture -> RemovalReason.RUNNING_HEADER
+                    // On a single photographed page nothing repeats, but small type at the very top is still a header.
+                    line.top in 0f..0.07f && page.size > 3 && bodySize > 0 && line.fontSize < bodySize * 0.85f && line.text.length < 80 -> RemovalReason.RUNNING_HEADER
                     line.text.length > 3 && advertisement.matches(line.text) -> RemovalReason.ADVERTISEMENT
                     navigation.matches(line.text) && !namedHeading.matches(line.text) -> RemovalReason.NAVIGATION
                     else -> null
