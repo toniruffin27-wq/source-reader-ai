@@ -1,18 +1,18 @@
-# The Lamplighter's Last Round
+# The Lamplighter’s Last Round
 
 ## Chapter One: The Lamp That Would Not Light
 
 By the time the sun had gone down behind the harbour, Mira had already lit forty-one lamps. She was rather proud of that. The forty-second, however, refused.
 
-"Come on, you stubborn thing," Mira said, and gave the brass a gentle knock.
+“Come on, you stubborn thing,” Mira said, and gave the brass a gentle knock.
 
 The wick glowed, sighed, and went dark again.
 
-"It isn't stubborn," said Jonah from the bottom of the ladder. "It's waiting."
+“It isn’t stubborn,” said Jonah from the bottom of the ladder. “It’s waiting.”
 
-"Waiting for what?" asked Mira.
+“Waiting for what?” asked Mira.
 
-"For somebody to ask it properly," Jonah replied. "My grandfather lit this street for fifty years.[1] He never once hit a lamp."
+“For somebody to ask it properly,” Jonah replied. “My grandfather lit this street for fifty years.[1] He never once hit a lamp.”
 
 [^1]: Lamplighters in some harbour towns kept their rounds well into the last century, long after most cities had changed to electric light.
 
@@ -20,11 +20,11 @@ The wick glowed, sighed, and went dark again.
 
 Mira looked at the lamp. She looked at the long, *darkening* street behind it. Then, feeling a little foolish, she took off her cap.
 
-"Please," she whispered. [pause 900ms] "It is getting late, and people are trying to find their way home."
+“Please,” she whispered. [pause 900ms] “It is getting late, and people are trying to find their way home.”
 
 For a moment there was only the sound of the water. Then the flame stood up, tall and gold, and the whole street seemed to breathe in.
 
-"There," said Jonah. "Forty-two."
+“There,” said Jonah. “Forty-two.”
 
 ## Chapter Three: Now It Is Your Turn
 

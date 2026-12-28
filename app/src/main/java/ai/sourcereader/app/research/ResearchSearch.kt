@@ -1,12 +1,14 @@
 package ai.sourcereader.app.research
 
 import ai.sourcereader.app.data.Http
+import ai.sourcereader.app.data.HttpFailure
 import ai.sourcereader.app.model.Citation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -44,7 +46,14 @@ class ResearchSearch(private val connectors: List<ResearchConnector>) {
         val lists = connectors.filter { it.name in enabled }.map { connector ->
             async(Dispatchers.IO) {
                 try {
-                    connector.search(query.trim(), limit)
+                    try {
+                        connector.search(query.trim(), limit)
+                    } catch (busy: HttpFailure) {
+                        if (busy.status != 429 && busy.status != 503) throw busy
+                        // Shared free tiers often clear within a few seconds.
+                        delay(3_200)
+                        connector.search(query.trim(), limit)
+                    }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {

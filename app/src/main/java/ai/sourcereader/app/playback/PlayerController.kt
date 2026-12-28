@@ -8,6 +8,7 @@ import ai.sourcereader.app.model.DocumentContent
 import ai.sourcereader.app.model.DocumentRecord
 import ai.sourcereader.app.model.PlaybackState
 import ai.sourcereader.app.model.ReaderSettings
+import ai.sourcereader.app.model.Role
 import ai.sourcereader.app.model.Sentence
 import ai.sourcereader.app.speech.Attribution
 import ai.sourcereader.app.speech.DialogueAttributor
@@ -42,10 +43,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** A document that is loaded and ready to be read or narrated. */
 class OpenDocument(val id: String, val content: DocumentContent, val attribution: Attribution, val plan: NarrationPlan, val timeline: DocumentTimeline)
@@ -148,9 +151,10 @@ class PlayerController(
         openJob = scope.launch {
             try {
                 val options = settings.settings.value
+                withTimeoutOrNull(4_000) { router.catalog.first { it.isNotEmpty() } }
                 val content = library.content(documentId)
                 val attribution = withContext(Dispatchers.Default) { DialogueAttributor.attribute(content) }
-                if (record.characters.isEmpty()) castAutomatically(documentId, attribution)
+                if (record.characters.none { !it.automatic || it.voiceId != null }) castAutomatically(documentId, attribution, content.blocks.sumOf { it.sentences.size })
                 val current = library.find(documentId) ?: return@launch
                 val document = withContext(Dispatchers.Default) { build(documentId, content, attribution, current, options) }
                 planSource = planSource(current, options)
@@ -189,10 +193,12 @@ class PlayerController(
         onChanged()
     }
 
-    fun castAutomatically(documentId: String, attribution: Attribution? = mutableOpen.value?.attribution) {
-        val found = attribution ?: return
+    private fun castAutomatically(documentId: String, found: Attribution, sentences: Int) {
         library.update(documentId) { record ->
-            record.copy(characters = AutoCast.assign(found.characters, record.characters, record.narratorId ?: settings.settings.value.narratorId, router.catalog.value))
+            // A news story with two quotations reads better in one voice; a novel does not.
+            val spoken = found.turns.count { it.speaker !in Role.reserved }
+            val conversational = spoken >= 3 && spoken * 25 >= sentences
+            record.copy(multiVoice = record.multiVoice && conversational, characters = AutoCast.assign(found.characters, record.characters, record.narratorId ?: settings.settings.value.narratorId, router.catalog.value))
         }
     }
 

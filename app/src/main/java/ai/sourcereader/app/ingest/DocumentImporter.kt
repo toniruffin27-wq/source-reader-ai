@@ -77,10 +77,15 @@ class DocumentImporter(private val context: Context, private val settings: () ->
     /** Fetches open full text when it exists and falls back to the abstract, always keeping the citation. */
     suspend fun research(result: ResearchResult): ImportedDocument = withContext(Dispatchers.IO) {
         var notice: String? = null
-        val full = try {
+        // Papers held by PubMed Central are readable as clean XML even when the publisher blocks the PDF.
+        val archived = Regex("PMC\\d+").find("${result.fullTextUrl} ${result.citation.url}")?.value
+        val open = archived?.takeIf { result.fullText != FullText.JATS }?.let { id ->
+            runCatching { jats("https://www.ebi.ac.uk/europepmc/webservices/rest/$id/fullTextXML", result.title) }.getOrNull()?.takeIf { it.record.wordCount > 400 }
+        }
+        val full = open ?: try {
             when (result.fullText) {
                 FullText.PDF -> pdf(Http.bytes(result.fullTextUrl), result.title, SourceKind.PAPER, result.fullTextUrl) {}
-                FullText.JATS -> JatsReader.read(String(Http.bytes(result.fullTextUrl))).let { finish(result.title, SourceKind.PAPER, TextCleaner.cleanBlocks(it.blocks, result.title), it.language) }
+                FullText.JATS -> jats(result.fullTextUrl, result.title)
                 FullText.WEB -> url(result.fullTextUrl)
                 else -> null
             }?.takeIf { it.record.wordCount > 150 }
@@ -95,6 +100,11 @@ class DocumentImporter(private val context: Context, private val settings: () ->
             finish(result.title, SourceKind.PAPER, TextCleaner.cleanBlocks(listOf(RawBlock(BlockKind.TITLE, result.title), RawBlock(BlockKind.HEADING, "Abstract", 2), RawBlock(BlockKind.PARAGRAPH, result.abstract)), result.title))
         }
         ImportedDocument(document.record.copy(title = result.title, url = result.citation.url, citation = result.citation), document.content, notice)
+    }
+
+    private suspend fun jats(address: String, title: String): ImportedDocument {
+        val article = JatsReader.read(String(Http.bytes(address)))
+        return finish(title, SourceKind.PAPER, TextCleaner.cleanBlocks(article.blocks, title), article.language)
     }
 
     private suspend fun fromBytes(bytes: ByteArray, name: String, type: String, link: String, onProgress: (String) -> Unit = {}): ImportedDocument {
@@ -125,8 +135,8 @@ class DocumentImporter(private val context: Context, private val settings: () ->
         val scanned = extracted.characters < extracted.pages.size * 40
         val pages = if (scanned) ocr.pdf(bytes) { page, total -> onProgress("Reading page $page of $total") } else extracted.pages
         val usable = extracted.title.takeIf { it.length in 6..200 && ' ' in it && !it.contains(Regex("\\.(?:docx?|pdf|tex|indd|dvi)$|^Microsoft|untitled", RegexOption.IGNORE_CASE)) }
-        val title = usable ?: name
-        val cleaned = TextCleaner.cleanPages(pages, title)
+        val cleaned = TextCleaner.cleanPages(pages, usable.orEmpty())
+        val title = usable ?: cleaned.blocks.take(4).firstOrNull { it.kind == BlockKind.HEADING && it.level == 1 }?.text ?: name
         require(cleaned.blocks.isNotEmpty()) { "No text was found in this PDF." }
         val citation = extracted.authors.takeIf { it.isNotEmpty() }?.let { Citation(authors = it, url = link, connector = kind.label) }
         return finish(title, kind, cleaned, link = link, citation = citation)

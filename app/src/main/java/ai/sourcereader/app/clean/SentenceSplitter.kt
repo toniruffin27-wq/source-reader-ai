@@ -8,6 +8,7 @@ object SentenceSplitter {
     )
     /** Abbreviations that commonly end a sentence, so a following capital does split. */
     private val mayEnd = setOf("etc", "al", "a.m", "p.m", "inc", "ltd", "co", "corp", "jr", "sr")
+    private val noteMarker = Regex("(?:\\[\\d{1,3}]|[¹²³⁴⁵⁶⁷⁸⁹⁰]{1,3})+")
     private const val CLOSERS = "\"'”’)]»"
 
     fun split(text: String, base: Int = 0): List<IntRange> {
@@ -34,6 +35,8 @@ object SentenceSplitter {
             } else if (c in ".!?…") {
                 var end = i + 1
                 while (end < text.length && text[end] in ".!?…") end++
+                while (end < text.length && text[end] in CLOSERS) end++
+                noteMarker.matchAt(text, end)?.let { end = it.range.last + 1 }
                 while (end < text.length && text[end] in CLOSERS) end++
                 val atBoundary = end >= text.length || text[end].isWhitespace()
                 if (atBoundary && isSentenceEnd(text, i, end)) push(end)

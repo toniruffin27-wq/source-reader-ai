@@ -33,11 +33,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -49,12 +51,12 @@ fun HomeScreen(model: AppViewModel, breadth: Breadth, actions: ImportActions) {
     val records by model.records.collectAsStateWithLifecycle()
     val queue by model.queue.collectAsStateWithLifecycle()
     val edge = if (breadth == Breadth.COMPACT) 18.dp else 32.dp
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = edge, vertical = if (breadth == Breadth.COMPACT) 18.dp else 24.dp), Arrangement.spacedBy(24.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = edge, vertical = if (breadth == Breadth.COMPACT) 18.dp else 18.dp), Arrangement.spacedBy(18.dp)) {
         Hero(breadth)
         val recent = records.filter { it.playback != null && it.playback.progress < 0.999f }.maxByOrNull { it.playback?.updatedAt ?: 0 } ?: records.firstOrNull()
         if (breadth == Breadth.WIDE) {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(22.dp)) {
-                Composer(model, Modifier.weight(1.55f))
+                Composer(model, false, Modifier.weight(1.55f))
                 Column(Modifier.weight(1f), Arrangement.spacedBy(18.dp)) {
                     recent?.let { Continue(it, model) }
                     QueueSummary(queue.documentIds.size, records.firstOrNull { it.id == queue.documentIds.firstOrNull() }, model)
@@ -62,7 +64,7 @@ fun HomeScreen(model: AppViewModel, breadth: Breadth, actions: ImportActions) {
             }
             Sources(actions, 5)
         } else {
-            Composer(model, Modifier.fillMaxWidth())
+            Composer(model, breadth == Breadth.COMPACT, Modifier.fillMaxWidth())
             Sources(actions, if (breadth == Breadth.MEDIUM) 5 else 2)
             recent?.let { Continue(it, model) }
             QueueSummary(queue.documentIds.size, records.firstOrNull { it.id == queue.documentIds.firstOrNull() }, model)
@@ -75,18 +77,21 @@ fun HomeScreen(model: AppViewModel, breadth: Breadth, actions: ImportActions) {
 private fun Hero(breadth: Breadth) {
     val name = "Source A.I Reader"
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val emblem: Dp = when (breadth) { Breadth.WIDE -> 148.dp; Breadth.MEDIUM -> 112.dp; Breadth.COMPACT -> 0.dp }
+        val emblem: Dp = when (breadth) { Breadth.WIDE -> 136.dp; Breadth.MEDIUM -> 112.dp; Breadth.COMPACT -> 0.dp }
         val measurer = rememberTextMeasurer()
         val density = LocalDensity.current
         val room = with(density) { (maxWidth - emblem - if (emblem > 0.dp) 26.dp else 0.dp).toPx() }
-        val base = TextStyle(fontFamily = Type.Gothic, fontWeight = FontWeight.SemiBold, fontSize = 100.sp)
+        val base = TextStyle(
+            fontFamily = Type.Gothic, fontWeight = FontWeight.SemiBold, fontSize = 100.sp, platformStyle = PlatformTextStyle(includeFontPadding = false),
+            lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+        )
         val measured = remember(density) { measurer.measure(name, base, maxLines = 1, softWrap = false).size.width }
         val size = (100f * room / measured * 0.985f).coerceIn(38f, 148f)
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(26.dp), Alignment.CenterVertically) {
             if (emblem > 0.dp) Image(painterResource(R.drawable.app_emblem), null, Modifier.size(emblem))
             Column {
                 androidx.compose.foundation.layout.Box {
-                    val sized = base.copy(fontSize = size.sp, lineHeight = (size * 1.08f).sp)
+                    val sized = base.copy(fontSize = size.sp, lineHeight = (size * 1.02f).sp)
                     // A cut edge above and a cast shadow below give the letters depth without an image.
                     Text(name, Modifier.clearAndSetSemantics { }, style = sized.copy(color = Color(0xFF2B1206), shadow = Shadow(Color(0xCC000000), Offset(0f, size * 0.09f), size * 0.22f)), maxLines = 1, softWrap = false)
                     Text(name, Modifier.clearAndSetSemantics { }.padding(bottom = 1.dp), style = sized.copy(color = Color(0xFFFFFBEA), shadow = Shadow(Color(0x66FFD98A), Offset(0f, -1.5f), 6f)), maxLines = 1, softWrap = false)
@@ -102,7 +107,7 @@ private fun Hero(breadth: Breadth) {
 }
 
 @Composable
-private fun Composer(model: AppViewModel, modifier: Modifier) {
+private fun Composer(model: AppViewModel, compact: Boolean, modifier: Modifier) {
     var body by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
     val clipboard = LocalClipboardManager.current
     val ready = body.text.any(Char::isLetterOrDigit)
@@ -121,7 +126,7 @@ private fun Composer(model: AppViewModel, modifier: Modifier) {
     }
 
     GlassCard(modifier) {
-        GoldEditor(body, { body = it }, "Paste or write something to hear", "A letter, an essay, a chapter, a script with characters…", minHeight = 168.dp)
+        GoldEditor(body, { body = it }, "Paste or write something to hear", "A letter, an essay, a chapter, a script with characters…", minHeight = if (compact) 150.dp else 118.dp)
         FlowRow(Modifier.fillMaxWidth().padding(top = 14.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
             GoldButton("Paste", { clipboard.getText()?.let { wrap(it.text, "") } ?: model.say("The clipboard is empty.") }, icon = R.drawable.ic_paste, finish = Finish.BURNISHED, compact = true)
             GoldButton("Pause", { wrap(" [pause 700ms] ", "") }, icon = R.drawable.ic_timer, finish = Finish.BURNISHED, compact = true)

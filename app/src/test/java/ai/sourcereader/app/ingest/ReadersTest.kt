@@ -35,6 +35,20 @@ class ReadersTest {
     }
 
     @Test
+    fun sectionedPagesKeepTheirIntroductionAndHeadings() {
+        val sections = (1..3).joinToString("") { "<section><div class=\"mw-heading\"><h2>Part $it</h2></div><section><p>${paragraph.repeat(3 * it)}</p></section></section>" }
+        val article = HtmlReader.readPage("<html><head><title>Lamps</title></head><body><nav>Menu</nav><div id=\"content\"><section><p>Lead. $paragraph</p></section>$sections</div></body></html>", "https://a.example")
+        assertTrue(article.blocks[1].text.startsWith("Lead."))
+        assertEquals(3, article.blocks.count { it.kind == BlockKind.HEADING })
+    }
+
+    @Test
+    fun doubleBreaksSeparateParagraphsAndHeadingCaptionsAreDropped() {
+        val (_, blocks) = HtmlReader.readDocument("<body><h2><img/><span class=\"caption\">A black horse.</span> CHAPTER<br/>III.</h2>One line<br>same paragraph.<br><br>Second\nparagraph.</body>")
+        assertEquals(listOf("CHAPTER III.", "One line\nsame paragraph.", "Second paragraph."), blocks.map { it.text.trim() })
+    }
+
+    @Test
     fun epubFollowsTheSpineAndSeparatesFootnotes() {
         val book = EpubReader.read(
             zip(

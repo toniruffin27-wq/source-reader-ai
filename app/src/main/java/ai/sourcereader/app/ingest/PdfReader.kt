@@ -45,8 +45,30 @@ object PdfReader {
             sortByPosition = false
         }
 
+        /** Sideways text is a margin stamp or an axis label unless the whole page is turned. */
+        override fun processTextPosition(position: TextPosition) {
+            if (position.dir == 0f || currentPage.rotation != 0) super.processTextPosition(position)
+        }
+
         override fun writeString(value: String, textPositions: MutableList<TextPosition>) {
-            text.append(value)
+            // Raised note numbers are smaller than the word they follow. Marking them keeps "competitions1" readable.
+            if (value.length == textPositions.size) {
+                var i = 0
+                while (i < value.length) {
+                    val body = textPositions.getOrNull(i - 1) ?: positions.lastOrNull()
+                    var end = i
+                    while (end < value.length && value[end].isDigit() && body != null && textPositions[end].fontSizeInPt < body.fontSizeInPt * 0.8f) end++
+                    val follows = text.takeLast(3)
+                    if (end > i && end - i <= 2 && follows.isNotEmpty() && (follows.last() in ".,;)”\"" || follows.length == 3 && follows.all(Char::isLowerCase))) {
+                        text.append('[').append(value, i, end).append(']')
+                        i = end
+                    } else {
+                        text.append(value[i++])
+                    }
+                }
+            } else {
+                text.append(value)
+            }
             positions += textPositions
         }
 
@@ -78,7 +100,13 @@ object PdfReader {
                 val size = visible.map { it.fontSizeInPt }.sorted().let { it[it.size / 2] }
                 // Moving to a new column jumps upwards; treat that like ordinary line spacing.
                 val gap = if (previousBottom < 0 || y < previousBottom) 1.2f else (y - previousBottom) / size.coerceAtLeast(1f)
-                current += PageLine(text.toString(), y / height, size, gap, visible.first().xDirAdj / size.coerceAtLeast(1f))
+                val marker = current.lastOrNull()?.takeIf { it.text.trim().matches(Regex("\\d{1,2}|[*†‡§]")) && kotlin.math.abs(y - previousBottom) < size * 0.75f }
+                if (marker != null) {
+                    // A note's own number sits slightly higher, so it arrives as a separate line.
+                    current[current.lastIndex] = PageLine("[${marker.text.trim()}] $text", y / height, size, marker.gapAbove, marker.indent)
+                } else {
+                    current += PageLine(text.toString(), y / height, size, gap, visible.first().xDirAdj / size.coerceAtLeast(1f))
+                }
                 previousBottom = y
             }
             text.clear()

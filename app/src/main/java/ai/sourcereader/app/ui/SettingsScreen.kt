@@ -33,14 +33,14 @@ fun SettingsScreen(model: AppViewModel, breadth: Breadth) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(edge, 24.dp), Arrangement.spacedBy(20.dp)) {
         ScreenTitle("Settings", "Everything is unlocked. Nothing here needs an account.")
         val left: @Composable ColumnScope.() -> Unit = {
-            GlassCard(Modifier.fillMaxWidth()) { ReadingAppearance(model) }
-            GlassCard(Modifier.fillMaxWidth()) { Cleaning(model, settings) }
+            GlassCard(Modifier.fillMaxWidth(), spacing = 9.dp) { ReadingAppearance(model) }
+            GlassCard(Modifier.fillMaxWidth(), spacing = 9.dp) { Cleaning(model, settings) }
         }
         val right: @Composable ColumnScope.() -> Unit = {
-            GlassCard(Modifier.fillMaxWidth()) { Delivery(model, settings) }
-            GlassCard(Modifier.fillMaxWidth()) { Storage(model, settings) }
-            GlassCard(Modifier.fillMaxWidth()) { Research(model, settings) }
-            GlassCard(Modifier.fillMaxWidth()) { About() }
+            GlassCard(Modifier.fillMaxWidth(), spacing = 9.dp) { Delivery(model, settings) }
+            GlassCard(Modifier.fillMaxWidth(), spacing = 9.dp) { Storage(model, settings) }
+            GlassCard(Modifier.fillMaxWidth(), spacing = 9.dp) { Research(model, settings) }
+            GlassCard(Modifier.fillMaxWidth(), spacing = 9.dp) { About() }
         }
         if (breadth == Breadth.WIDE) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(20.dp)) {
             Column(Modifier.weight(1f), Arrangement.spacedBy(20.dp), content = left)

@@ -24,7 +24,8 @@ class NeuralVoiceProvider(private val packs: VoicePackManager) : VoiceProvider {
     /** Most recently used last. Two engines cover a narrator and a cast from different packs. */
     private val engines = LinkedHashMap<String, OfflineTts>(4, 0.75f, true)
 
-    override suspend fun catalog(): List<VoiceProfile> = VoicePacks.all.flatMap { it.profiles(packs.isInstalled(it)) }
+    /** The bundled pack counts as installed from the start; speaking simply waits for it to unpack. */
+    override suspend fun catalog(): List<VoiceProfile> = VoicePacks.all.flatMap { it.profiles(it.bundled || packs.isInstalled(it)) }
 
     override suspend fun synthesize(request: SpeechRequest): SpeechResult = withContext(Dispatchers.Default) {
         lock.withLock {
@@ -55,7 +56,12 @@ class NeuralVoiceProvider(private val packs: VoicePackManager) : VoiceProvider {
             ModelFamily.KOKORO -> OfflineTtsModelConfig(kokoro = OfflineTtsKokoroModelConfig(model = model, voices = "$directory/voices.bin", tokens = tokens, dataDir = phonemes), numThreads = threads)
             ModelFamily.PIPER -> OfflineTtsModelConfig(vits = OfflineTtsVitsModelConfig(model = model, tokens = tokens, dataDir = phonemes), numThreads = threads)
         }
-        return OfflineTts(null, OfflineTtsConfig(model = config)).also { engines[pack.id] = it }
+        return try {
+            OfflineTts(null, OfflineTtsConfig(model = config)).also { engines[pack.id] = it }
+        } catch (missing: LinkageError) {
+            // An Error would kill the player's loader thread; this way the router moves on to the tablet's voice.
+            throw VoiceUnavailable("Neural voices are not supported on this processor.", missing)
+        }
     }
 
     override fun release() {

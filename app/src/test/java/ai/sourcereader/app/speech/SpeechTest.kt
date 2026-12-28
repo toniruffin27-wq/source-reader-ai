@@ -89,6 +89,12 @@ class SpeechTest {
     }
 
     @Test
+    fun aPronounReachesBackToSomeoneNamedInTheNarration() {
+        val text = "“Hello,” said Mira.\n\n“Hello,” said Jonah.\n\nChapter 2\n\nMira looked at the lamp and took off her cap.\n\n“Please,” she whispered. “It is getting late.”"
+        assertEquals(listOf("Mira", "Jonah", "Mira", "Mira"), spoken(text).map { it.first })
+    }
+
+    @Test
     fun charactersCarryLineCountsAndRegister() {
         val cast = DialogueAttributor.attribute(document(novel)).characters.associateBy { it.name }
         assertEquals(3, cast.getValue("Mira").lines)
@@ -100,6 +106,18 @@ class SpeechTest {
     fun scriptsUseTheirLabelsAndTitlesMergeWithNames() {
         assertEquals(listOf("Mira" to "Who is there?", "Jonah" to "Only me.", "Mira" to "Come up, then."), spoken("MIRA: Who is there?\n\nJONAH: Only me.\n\nMIRA (sighing): Come up, then."))
         assertEquals(listOf("Mr. Darcy", "Mr. Darcy"), spoken("“I have been a selfish being,” said Mr. Darcy.\n\n“All my life,” Darcy added.").map { it.first })
+    }
+
+    @Test
+    fun definitionsAreNotAScript() {
+        val body = "is composed of a stack of six identical layers, each of which has two parts that are described in more detail in the sections which follow this one, along with everything else worth knowing about them."
+        assertEquals(emptyList<Pair<String, String>>(), spoken("Encoder: The encoder $body\n\nDecoder: The decoder $body"))
+    }
+
+    @Test
+    fun aTitleInTheNarrationSettlesRegister() {
+        val cast = DialogueAttributor.attribute(document("“Delighted,” said Wickham.\n\nMr. Wickham bowed.\n\n“Good day,” said Wickham.")).characters.single()
+        assertEquals(Register.MASCULINE, cast.register)
     }
 
     @Test

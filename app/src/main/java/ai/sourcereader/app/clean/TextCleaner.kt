@@ -47,7 +47,7 @@ object TextCleaner {
             "|related (?:articles|stories|posts|content).*|read (?:more|next|also)\\b.{0,80}|you (?:may|might) also like.*|most (?:read|popular)|trending(?: now)?" +
             "|log ?in|sign ?in|sign ?up|register|back to top|previous|next|previous (?:article|chapter|post)|next (?:article|chapter|post)|table of contents|search" +
             "|(?:accept|manage)(?: all)? cookies.*|we use cookies.*|cookie (?:policy|settings|preferences)|privacy policy|terms (?:of (?:use|service)|and conditions)" +
-            "|all rights reserved\\.?|leave a (?:comment|reply)|\\d+ comments?|follow us(?: on .*)?|click here.{0,60}|\\d+ min(?:ute)?s? read" +
+            "|all rights reserved\\.?|leave a (?:comment|reply)|\\d+ comments?|follow us(?: on .*)?|click here.{0,60}|\\d+ min(?:ute)?s? read|this article is more than .{1,20} old\\.?" +
             "|downloaded from \\S+.*|this content downloaded from.*)$",
         RegexOption.IGNORE_CASE,
     )
@@ -58,8 +58,10 @@ object TextCleaner {
     )
     private val numberedHeading = Regex("^\\d{1,2}(?:\\.\\d{1,2}){0,3}\\.?\\s+\\p{Lu}[^.!?;]{2,80}$")
     private val bullet = Regex("^(?:[•◦▪‣·●○■–*-]|\\(?\\d{1,2}[.)]|\\(?[a-z][.)])\\s+(?=\\S)")
-    private val footnoteStart = Regex("^(?:\\[\\d{1,3}]|\\(\\d{1,3}\\)|\\d{1,3}[.)]?|[*†‡§¶]{1,3}|[¹²³⁴⁵⁶⁷⁸⁹⁰]{1,3})\\s*(?=\\S)")
+    private val footnoteStart = Regex("^(?:\\[\\d{1,3}]|\\(\\d{1,3}\\)|\\d{1,3}(?:[.)]|(?=\\s|\\p{Lu}|http))|[*†‡§¶]{1,3}|[¹²³⁴⁵⁶⁷⁸⁹⁰]{1,3})\\s*(?=\\S)")
     private val bracketFootnote = Regex("^\\[\\^?\\d{1,3}]:?\\s+\\S")
+    private val gluedChapter = Regex("^chapter(?=[IVXLC]+\\b|\\d)", RegexOption.IGNORE_CASE)
+    private val wordPattern = Regex("\\p{L}+(?:-\\p{L}*)*")
     private val terminal = Regex("[.!?…:;][\"'”’)\\]]*$")
 
     fun normalize(value: String): String {
@@ -104,7 +106,7 @@ object TextCleaner {
                     explicitPageNumber.matches(line.text) || edge && pages.size > 1 && pageNumber.matches(line.text) ||
                         (pageIndex to index) in sequential -> RemovalReason.PAGE_NUMBER
                     furnitureKey(line.text) in furniture -> RemovalReason.RUNNING_HEADER
-                    advertisement.matches(line.text) -> RemovalReason.ADVERTISEMENT
+                    line.text.length > 3 && advertisement.matches(line.text) -> RemovalReason.ADVERTISEMENT
                     navigation.matches(line.text) && !namedHeading.matches(line.text) -> RemovalReason.NAVIGATION
                     else -> null
                 }
@@ -119,7 +121,9 @@ object TextCleaner {
         }
 
         val joined = joinLines(lines, bodySize)
-        val (blocks, duplicates) = dropDuplicateTitles(joined.blocks, title)
+        val geometric = lines.any { it.top >= 0f }
+        val solid = if (geometric) dropFigureText(joined.blocks, removed) else joined.blocks
+        val (blocks, duplicates) = dropDuplicateTitles(solid, title)
         removed += duplicates
         return CleanResult(
             blocks,
@@ -134,6 +138,7 @@ object TextCleaner {
             val text = if (block.kind == BlockKind.CODE) normalize(block.text).trim('\n') else tidy(block.text)
             when {
                 text.none { it.isLetterOrDigit() } -> null
+                block.kind == BlockKind.HEADING -> block.copy(text = gluedChapter.replace(text) { "${it.value} " })
                 block.kind == BlockKind.CODE -> block.copy(text = text)
                 advertisement.matches(text) -> null.also { removed += RemovedText(RemovalReason.ADVERTISEMENT, text) }
                 navigation.matches(text) -> null.also { removed += RemovedText(RemovalReason.NAVIGATION, text) }
@@ -206,6 +211,7 @@ object TextCleaner {
         var previous: PageLine? = null
         var joinedCount = 0
         var hyphens = 0
+        val vocabulary = lines.flatMapTo(mutableSetOf()) { line -> wordPattern.findAll(line.text.lowercase()).map { it.value }.filterNot { it.endsWith("-") } }
 
         fun flush() {
             val current = kind ?: return
@@ -222,8 +228,17 @@ object TextCleaner {
             pendingNotes.clear()
         }
 
+        // Set while reading a note that cut a paragraph in two, so its later lines join the note.
+        var insideNote = false
         for (line in lines) {
             val (nextKind, nextLevel) = classify(line, bodySize, normalGap)
+            if (insideNote && nextKind == BlockKind.PARAGRAPH && line.gapAbove != PAGE_BREAK && bodySize > 0 && isSmall(line, bodySize)) {
+                val note = pendingNotes.last()
+                val hyphenated = note.text.endsWith('-') && line.text.first().isLowerCase()
+                pendingNotes[pendingNotes.lastIndex] = note.copy(text = if (hyphenated) note.text.dropLast(1) + line.text else "${note.text} ${line.text}")
+                continue
+            }
+            insideNote = false
             val last = previous
             val openParagraph = kind == BlockKind.PARAGRAPH || kind == BlockKind.LIST_ITEM || kind == BlockKind.FOOTNOTE
             val pageBreak = line.gapAbove == PAGE_BREAK
@@ -242,8 +257,10 @@ object TextCleaner {
             if (sameFlow || continuesHeading) {
                 val text = line.text
                 if (buffer.length > 1 && buffer.last() == '-' && buffer[buffer.length - 2].isLetter() && text.first().isLowerCase()) {
-                    buffer.setLength(buffer.length - 1)
-                    hyphens++
+                    if (isLineBreakHyphen(buffer, text, vocabulary)) {
+                        buffer.setLength(buffer.length - 1)
+                        hyphens++
+                    }
                 } else {
                     buffer.append(' ')
                 }
@@ -254,6 +271,7 @@ object TextCleaner {
                 val interrupted = nextKind == BlockKind.FOOTNOTE && kind == BlockKind.PARAGRAPH && !terminal.containsMatchIn(buffer)
                 if (interrupted) {
                     pendingNotes += RawBlock(BlockKind.FOOTNOTE, line.text)
+                    insideNote = true
                     continue
                 }
                 flush()
@@ -269,22 +287,61 @@ object TextCleaner {
         return Joined(blocks, joinedCount, hyphens)
     }
 
+    /** Axis labels, diagram boxes and table cells arrive as long runs of scraps that mean nothing aloud. */
+    private fun dropFigureText(blocks: List<RawBlock>, removed: MutableList<RemovedText>): List<RawBlock> {
+        fun scrap(block: RawBlock) = block.kind != BlockKind.HEADING && block.kind != BlockKind.TITLE && block.text.length < 60 && !terminal.containsMatchIn(block.text) && !bullet.containsMatchIn(block.text)
+        val kept = mutableListOf<RawBlock>()
+        var i = 0
+        while (i < blocks.size) {
+            var j = i
+            while (j < blocks.size && scrap(blocks[j])) j++
+            if (j - i >= FIGURE_RUN) removed += blocks.subList(i, j).map { RemovedText(RemovalReason.FIGURE_TEXT, it.text) }
+            else kept += blocks.subList(i, j)
+            if (j < blocks.size) {
+                val block = blocks[j]
+                val last = kept.lastOrNull()
+                // A notice set in slightly larger type is still prose when the next line carries on mid-sentence.
+                if (last?.kind == BlockKind.HEADING && block.kind == BlockKind.PARAGRAPH && block.text.first().isLowerCase() && last.text.count { it == ' ' } >= 6) {
+                    kept[kept.lastIndex] = RawBlock(BlockKind.PARAGRAPH, "${last.text} ${block.text}")
+                } else {
+                    kept += block
+                }
+            }
+            i = j + 1
+        }
+        return kept
+    }
+
+    /** Tells "inter-/national" from "high-/level" using the words the document itself contains. */
+    private fun isLineBreakHyphen(before: CharSequence, after: String, vocabulary: Set<String>): Boolean {
+        val left = before.dropLast(1).takeLastWhile { it.isLetter() }.toString().lowercase()
+        val right = after.takeWhile { it.isLetter() }.lowercase()
+        return when {
+            left + right in vocabulary -> true
+            "$left-$right" in vocabulary || after.getOrNull(right.length) == '-' -> false
+            else -> !(left.length > 2 && right.length > 2 && left in vocabulary && right in vocabulary)
+        }
+    }
+
     private fun isSmall(line: PageLine, bodySize: Float) = bodySize <= 0 || line.fontSize <= 0 || line.fontSize < bodySize * 0.93f
 
     private fun classify(line: PageLine, bodySize: Float, normalGap: Float): Pair<BlockKind, Int> {
         val text = line.text
         val hashes = text.takeWhile { it == '#' }.length
-        if (hashes in 1..6 && text.getOrNull(hashes) == ' ') return BlockKind.HEADING to hashes
+        if (line.top < 0f && hashes in 1..6 && text.getOrNull(hashes) == ' ') return BlockKind.HEADING to hashes
         val ratio = if (bodySize > 0 && line.fontSize > 0) line.fontSize / bodySize else 1f
         if (ratio < 0.93f && line.top > 0.5f && footnoteStart.containsMatchIn(text)) return BlockKind.FOOTNOTE to 0
         if (bracketFootnote.containsMatchIn(text) && line.top < 0f) return BlockKind.FOOTNOTE to 0
-        val short = text.length <= 120 && !text.endsWith(",") && !Regex("[a-z]\\.$").containsMatchIn(text)
+        val letters = text.count(Char::isLetter)
+        val words = text.split(' ')
+        // Figure labels and table cells can be set large too; real headings read like phrases.
+        val phrase = letters * 10 >= text.count { !it.isWhitespace() } * 6 && letters >= 4 && words.size <= 14 && words.distinct().size * 2 > words.size && (text.first().isUpperCase() || text.first().isDigit()) && words.any { it.count(Char::isLetter) > 2 }
+        val short = phrase && text.length <= 120 && !text.endsWith(",") && !Regex("[a-z]\\.$").containsMatchIn(text)
         if (short && ratio >= 1.5f) return BlockKind.HEADING to 1
         if (short && ratio >= 1.14f) return BlockKind.HEADING to 2
         val standsAlone = line.gapAbove > normalGap * 1.2f || line.gapAbove == PAGE_BREAK || line.gapAbove == 1f && normalGap == 1f
         if (namedHeading.matches(text) && standsAlone) return BlockKind.HEADING to if (text.startsWith("part", true) || text.startsWith("book", true)) 1 else 2
         if (numberedHeading.matches(text) && line.gapAbove > normalGap * 1.2f) return BlockKind.HEADING to 2 + text.substringBefore(' ').trimEnd('.').count { it == '.' }
-        val letters = text.count(Char::isLetter)
         if (short && letters in 4..70 && text == text.uppercase() && text != text.lowercase() && line.gapAbove > normalGap * 1.2f && !text.contains(": ")) return BlockKind.HEADING to 2
         if (bullet.containsMatchIn(text)) return BlockKind.LIST_ITEM to 0
         return BlockKind.PARAGRAPH to 0
@@ -296,16 +353,20 @@ object TextCleaner {
         val titleKey = key(title)
         var titleSeen = false
         var lastHeading = ""
+        var lastText = ""
+        val labels = blocks.filter { it.kind == BlockKind.HEADING }.groupingBy { key(it.text) }.eachCount().filterValues { it >= 3 }.keys
         val kept = blocks.filterIndexed { index, block ->
             val textKey = key(block.text)
             val heading = block.kind == BlockKind.TITLE || block.kind == BlockKind.HEADING
             val repeatsTitle = titleKey.length > 3 && textKey == titleKey && (heading || index < 6)
             val duplicate = when {
                 repeatsTitle && titleSeen -> true
-                heading && textKey == lastHeading -> true
+                heading && (textKey == lastHeading || textKey in labels) -> true
+                textKey.length > 30 && textKey == lastText -> true
                 else -> false
             }
             if (repeatsTitle) titleSeen = true
+            lastText = textKey
             lastHeading = if (heading) textKey else ""
             if (duplicate) removed += RemovedText(RemovalReason.DUPLICATE_TITLE, block.text)
             !duplicate
@@ -325,4 +386,5 @@ object TextCleaner {
     }
 
     private const val PAGE_BREAK = -1f
+    private const val FIGURE_RUN = 5
 }

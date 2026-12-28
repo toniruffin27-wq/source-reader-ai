@@ -102,7 +102,7 @@ object Metal {
     val Rim = Brush.verticalGradient(0f to Color(0xFFFFF9E4), 0.4f to Color(0xFFD8A750), 1f to Color(0xFF6A4119))
     val Lettering = Brush.verticalGradient(0f to Color(0xFFFFF7DA), 0.45f to Color(0xFFF3D592), 1f to Color(0xFFD6A34C))
     val Hero = Brush.verticalGradient(
-        0.12f to Color(0xFFFFFBE9), 0.3f to Color(0xFFF7DE9F), 0.47f to Color(0xFFD9A750), 0.55f to Color(0xFF9C6A2B), 0.6f to Color(0xFFE9C679), 0.76f to Color(0xFFD39E47), 0.95f to Color(0xFFA06C2C),
+        0.14f to Color(0xFFFFFBE9), 0.3f to Color(0xFFF9E3A9), 0.44f to Color(0xFFDDAC55), 0.51f to Color(0xFFA06E2E), 0.55f to Color(0xFFEBCB80), 0.7f to Color(0xFFD9A54D), 0.88f to Color(0xFF9A6528),
     )
 }
 

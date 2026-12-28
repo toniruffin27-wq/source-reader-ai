@@ -146,6 +146,15 @@ fun GoldButton(
     }
 }
 
+/** A statement of fact, drawn so it cannot be mistaken for a button. */
+@Composable
+fun StatusLabel(text: String, modifier: Modifier = Modifier) {
+    Row(modifier.heightIn(min = 40.dp).padding(horizontal = 4.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
+        Icon(painterResource(ai.sourcereader.app.R.drawable.ic_check), null, Modifier.size(17.dp), Sunset.Gold)
+        Text(text, style = Type.Small.copy(fontWeight = Type.Control.fontWeight), color = Sunset.Champagne)
+    }
+}
+
 @Composable
 fun GoldIconButton(
     @DrawableRes icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 46.dp, finish: Finish = Finish.BURNISHED, enabled: Boolean = true,
@@ -273,7 +282,7 @@ fun LabelledSlider(
 }
 
 @Composable
-fun GlassCard(modifier: Modifier = Modifier, corner: Dp = 24.dp, onClick: (() -> Unit)? = null, padding: Dp = 20.dp, content: @Composable ColumnScope.() -> Unit) {
+fun GlassCard(modifier: Modifier = Modifier, corner: Dp = 24.dp, onClick: (() -> Unit)? = null, padding: Dp = 20.dp, spacing: Dp = 0.dp, content: @Composable ColumnScope.() -> Unit) {
     val palette = LocalPalette.current
     val shape = RoundedCornerShape(corner)
     Column(
@@ -281,7 +290,7 @@ fun GlassCard(modifier: Modifier = Modifier, corner: Dp = 24.dp, onClick: (() ->
             .border(1.dp, Brush.linearGradient(listOf(Sunset.Champagne.copy(alpha = if (palette.highContrast) 1f else 0.62f), palette.hairline, Sunset.Bronze.copy(alpha = 0.35f), palette.hairline)), shape)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(padding),
-        content = content,
+        Arrangement.spacedBy(spacing), content = content,
     )
 }
 

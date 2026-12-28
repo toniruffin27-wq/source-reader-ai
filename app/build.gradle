@@ -67,6 +67,8 @@ android {
         unitTests {
             includeAndroidResources = true
             returnDefaultValues = true
+            // Lets RealVoiceTest load the desktop build of the speech runtime when one is provided.
+            all { if (System.getenv("REAL_VOICE_LIB")) jvmArgs "-Djava.library.path=${System.getenv("REAL_VOICE_LIB")}" }
         }
     }
 

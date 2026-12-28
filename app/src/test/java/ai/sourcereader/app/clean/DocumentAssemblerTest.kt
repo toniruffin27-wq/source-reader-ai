@@ -44,6 +44,13 @@ class DocumentAssemblerTest {
     }
 
     @Test
+    fun chapterNamesIgnoreTheBookTitleAboveAndJoinTheNameBelow() {
+        fun titles(vararg blocks: Pair<String, Int>) = DocumentAssembler.assemble(blocks.map { (text, level) -> RawBlock(if (level > 0) BlockKind.HEADING else BlockKind.PARAGRAPH, text, level) }).chapters.map { it.title }
+        assertEquals(listOf("Chapter One: Lamps", "Chapter Two: Oil"), titles("The Book" to 1, "Chapter One: Lamps" to 2, "Text." to 0, "Chapter Two: Oil" to 2, "Text." to 0))
+        assertEquals(listOf("Chapter 1 · Lamps", "Chapter 2 · Oil"), titles("Chapter 1" to 2, "Lamps" to 2, "Text." to 0, "Chapter 2" to 2, "Oil" to 2, "More." to 0))
+    }
+
+    @Test
     fun longTextWithoutHeadingsIsDividedIntoParts() {
         val content = DocumentAssembler.assemble(List(80) { RawBlock(BlockKind.PARAGRAPH, "word ".repeat(120) + "$it.") })
         assertTrue(content.chapters.size in 2..4)
@@ -55,6 +62,7 @@ class DocumentAssemblerTest {
         fun split(text: String) = SentenceSplitter.split(text).map { text.substring(it.first, it.last + 1) }
         assertEquals(listOf("Dr. Smith paid \$3.50 to J. R. Hartley.", "He left."), split("Dr. Smith paid \$3.50 to J. R. Hartley. He left."))
         assertEquals(listOf("“Who goes there?” he called.", "No one replied."), split("“Who goes there?” he called. No one replied."))
+        assertEquals(listOf("He lit it for years.[1]", "He never hit it."), split("He lit it for years.[1] He never hit it."))
         assertEquals(listOf("Wait… what?!", "Yes."), split("Wait… what?! Yes."))
         assertEquals(listOf("See Fig. 3 and Sec. 2, e.g. the lamp.", "Done."), split("See Fig. 3 and Sec. 2, e.g. the lamp. Done."))
     }

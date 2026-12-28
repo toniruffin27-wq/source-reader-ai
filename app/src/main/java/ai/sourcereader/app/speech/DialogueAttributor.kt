@@ -27,12 +27,14 @@ object DialogueAttributor {
     private val leadIn = Regex("($NAME)\\s+(?:[^.!?\"“”]{0,40}\\s)?$VERB\\b[^.!?\"“”]{0,60}[,:]\\s*$")
     private val leadInPronoun = Regex("\\b($PRONOUN)\\s+(?:\\w+ly\\s+)?$VERB\\b[^.!?\"“”]{0,60}[,:]\\s*$", RegexOption.IGNORE_CASE)
     private val beat = Regex("(?:^|[.!?]\\s+)($NAME)\\s+\\p{Ll}+")
+    private val anyName = Regex(NAME)
     private val notNames = setOf(
         "the", "a", "an", "and", "but", "then", "when", "it", "he", "she", "they", "i", "we", "you", "this", "that", "there", "what", "who", "why", "how", "yes", "no",
         "note", "abstract", "figure", "table", "keywords", "introduction", "chapter", "summary", "example", "warning", "tip", "source", "author", "title", "date", "url", "doi",
         "part", "section", "step", "answer", "question", "background", "methods", "results", "conclusion", "conclusions", "definition", "update", "editor", "contents",
         "after", "before", "now", "nobody", "everyone", "someone", "his", "her", "their", "my", "your", "our", "if", "as", "at", "in", "on", "for", "with", "from", "so", "not", "still", "only",
     )
+    private val feminineEnding = Regex("(?:[^aeo]a|elle|ette|ina|lyn|leigh)$")
     private val feminineTitles = setOf("mrs", "ms", "miss", "lady", "aunt", "mother", "sister", "queen", "princess")
     private val masculineTitles = setOf("mr", "sir", "lord", "uncle", "father", "brother", "king", "prince")
     private val feminineNames = setOf(
@@ -42,19 +44,33 @@ object DialogueAttributor {
     private val masculineNames = setOf(
         "jon", "john", "james", "tom", "thomas", "william", "henry", "george", "charles", "david", "daniel", "michael", "peter", "paul", "mark", "luke", "adam", "jack", "sam", "samuel",
         "arthur", "edward", "robert", "richard", "simon", "theo", "leo", "max", "oliver", "noah", "ethan", "elias", "marcus", "victor", "fitzwilliam", "joseph", "frank", "harry", "oscar", "holmes", "watson",
+        "jonah", "noah", "joshua", "elijah", "isaiah", "ezra", "luca", "nikita", "benjamin", "ben", "alex", "andrew", "anthony", "matthew", "nathan", "nicholas", "patrick", "philip", "ralph", "stephen", "walter", "will", "hugo", "felix", "omar", "ivan", "carlos", "diego", "ahmed", "ravi", "kenji",
     )
 
     fun attribute(content: DocumentContent): Attribution {
+        // The first pass learns who exists, so the second can resolve a "she" that comes before her name is tagged.
+        val draft = pass(content, emptyList())
+        val people = draft.characters.filter { it.lines > 0 }
+        return if (people.isEmpty()) draft else pass(content, people)
+    }
+
+    private fun pass(content: DocumentContent, people: List<CharacterMapping>): Attribution {
         val text = content.text
         val turns = mutableListOf<SpeakerTurn>()
         val lines = linkedMapOf<String, Int>()
+        people.forEach { lines[it.name] = 0 }
         val pronouns = mutableMapOf<String, IntArray>()
+        people.forEach { person ->
+            if (person.register != Register.NEUTRAL) pronouns[person.name] = if (person.register == Register.FEMININE) intArrayOf(1, 0) else intArrayOf(0, 1)
+        }
         val scriptSpeakers = scriptSpeakers(content)
         val cast = Cast(lines)
 
         for (chapter in content.chapters) {
             var lastSpeaker: String? = null
             var otherSpeaker: String? = null
+            // Known people named in recent narration, latest first.
+            val mentioned = ArrayDeque<String>()
             for (index in chapter.firstBlock..chapter.lastBlock) {
                 val block = content.blocks[index]
                 if (block.kind == BlockKind.FOOTNOTE) {
@@ -93,13 +109,13 @@ object DialogueAttributor {
                         tagPronoun = pronounTag.find(after)?.let { it.groupValues[1].ifEmpty { it.groupValues[2] } } ?: leadInPronoun.find(before)?.groupValues?.get(1)
                     }
                     val resolved = name?.let(cast::resolve)
-                        ?: tagPronoun?.let { pronounSpeaker(it.lowercase(), lastSpeaker, otherSpeaker, before, cast, pronouns, chapter.title) }
+                        ?: tagPronoun?.let { pronounSpeaker(it.lowercase(), lastSpeaker, otherSpeaker, mentioned, before, cast, pronouns, chapter.title) }
                         ?: paragraphSpeaker
                         ?: beat.findAll(before + " " + after).mapNotNull { validName(it.groupValues[1]) }.firstOrNull { cast.knows(it) }?.let(cast::resolve)
                         // Untagged lines in a running exchange alternate between the last two speakers.
                         ?: otherSpeaker.takeIf { q == 0 && lastSpeaker != null }
                     if (resolved != null) {
-                        if (tagPronoun != null || name != null) tallyPronoun(resolved, tagPronoun ?: nearbyPronoun(after), pronouns)
+                        if (tagPronoun != null) tallyPronoun(resolved, tagPronoun, pronouns)
                         turns += SpeakerTurn(block.start + quote.first, block.start + quote.last + 1, resolved)
                         lines.merge(resolved, 1, Int::plus)
                         if (resolved != lastSpeaker) {
@@ -108,6 +124,17 @@ object DialogueAttributor {
                         }
                         paragraphSpeaker = resolved
                     }
+                }
+                val narration = quotes.foldRight(body) { range, rest -> rest.replaceRange(range, " ") }
+                anyName.findAll(narration).map { it.value }.filter(cast::knows).forEach { mention ->
+                    val name = cast.resolve(mention)
+                    // "Mr. Wickham" in passing settles what a nearby "her" cannot.
+                    when (mention.substringBefore(' ').trimEnd('.').lowercase()) {
+                        in feminineTitles -> pronouns.getOrPut(name) { IntArray(2) }[0] += 3
+                        in masculineTitles -> pronouns.getOrPut(name) { IntArray(2) }[1] += 3
+                    }
+                    mentioned.remove(name)
+                    mentioned.addFirst(name)
                 }
                 if (quotes.isEmpty() && body.length > 600) {
                     // A long stretch of narration ends the exchange, so stop alternating.
@@ -118,9 +145,9 @@ object DialogueAttributor {
         }
 
         val pov = pointOfViewTurns(content, cast, turns)
-        val characters = lines.entries.sortedByDescending { it.value }.map { (name, count) ->
+        val characters = lines.entries.filter { it.value > 0 }.sortedByDescending { it.value }.map { (name, count) ->
             CharacterMapping(name = name, register = register(name, pronouns[name]), lines = count)
-        } + pov.map { it.speaker }.distinct().filter { it !in lines }.map { CharacterMapping(it, register = register(it, null)) }
+        } + pov.map { it.speaker }.distinct().filter { (lines[it] ?: 0) == 0 }.map { CharacterMapping(it, register = register(it, null)) }
         return Attribution((turns + pov).sortedBy { it.start }, characters)
     }
 
@@ -147,12 +174,19 @@ object DialogueAttributor {
 
     private fun scriptSpeakers(content: DocumentContent): Set<String> {
         val counts = mutableMapOf<String, Int>()
+        var length = 0
         for (block in content.blocks) {
             if (block.kind == BlockKind.FOOTNOTE || block.kind == BlockKind.CODE) continue
             val label = scriptLine.find(content.text.substring(block.start, block.end))?.groupValues?.get(1) ?: continue
-            if (validName(display(label)) != null) counts.merge(label, 1, Int::plus)
+            if (validName(display(label)) != null) {
+                counts.merge(label, 1, Int::plus)
+                length += block.end - block.start
+            }
         }
-        return if (counts.values.sum() >= 2) counts.keys else emptySet()
+        // "Encoder: …" opening two long paragraphs is a definition list. Scripts have short lines or returning speakers.
+        val total = counts.values.sum()
+        val conversational = total >= 2 && length / total < 160 || total >= 4 && counts.values.any { it > 1 }
+        return if (conversational) counts.keys else emptySet()
     }
 
     private fun quotes(text: String): List<IntRange> {
@@ -197,19 +231,18 @@ object DialogueAttributor {
     }
 
     private fun pronounSpeaker(
-        pronoun: String, last: String?, other: String?, before: String, cast: Cast, tallies: Map<String, IntArray>, chapterTitle: String,
+        pronoun: String, last: String?, other: String?, mentioned: List<String>, before: String, cast: Cast, tallies: Map<String, IntArray>, chapterTitle: String,
     ): String? {
         if (pronoun == "i") return chapterTitle.substringAfterLast('·').trim().takeIf { cast.knows(it) }?.let(cast::resolve) ?: "I (first person)"
         val wanted = when (pronoun) { "she" -> Register.FEMININE; "he" -> Register.MASCULINE; else -> Register.NEUTRAL }
         fun fits(name: String?) = name != null && register(name, tallies[name]).let { it == wanted || it == Register.NEUTRAL || wanted == Register.NEUTRAL }
         beat.findAll(before).mapNotNull { validName(it.groupValues[1]) }.lastOrNull { cast.knows(it) && fits(cast.resolve(it)) }?.let { return cast.resolve(it) }
-        return listOf(last, other).firstOrNull { it != null && register(it, tallies[it]) == wanted } ?: listOf(last, other).firstOrNull(::fits)
+        val candidates = listOf(last, other) + mentioned
+        return candidates.firstOrNull { it != null && register(it, tallies[it]) == wanted } ?: candidates.firstOrNull(::fits)
     }
 
-    private fun nearbyPronoun(after: String): String? = Regex("\\b(he|she|his|her)\\b").find(after.take(120))?.value
-
-    private fun tallyPronoun(name: String, pronoun: String?, tallies: MutableMap<String, IntArray>) {
-        val slot = when (pronoun?.lowercase()) { "she", "her" -> 0; "he", "his" -> 1; else -> return }
+    private fun tallyPronoun(name: String, pronoun: String, tallies: MutableMap<String, IntArray>) {
+        val slot = when (pronoun.lowercase()) { "she" -> 0; "he" -> 1; else -> return }
         tallies.getOrPut(name) { IntArray(2) }[slot]++
     }
 
@@ -217,7 +250,7 @@ object DialogueAttributor {
         val words = name.lowercase().split(' ').map { it.trimEnd('.') }
         if (words.any { it in feminineTitles || it in feminineNames }) return Register.FEMININE
         if (words.any { it in masculineTitles || it in masculineNames }) return Register.MASCULINE
-        if (tally == null || tally[0] == tally[1]) return Register.NEUTRAL
+        if (tally == null || tally[0] == tally[1]) return if (feminineEnding.containsMatchIn(words.first())) Register.FEMININE else Register.NEUTRAL
         return if (tally[0] > tally[1]) Register.FEMININE else Register.MASCULINE
     }
 

@@ -149,7 +149,7 @@ private fun VoiceCard(voice: VoiceProfile, narrating: Boolean, favorite: Boolean
         }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             when {
-                narrating -> GoldButton("Narrating", { }, icon = R.drawable.ic_check, compact = true)
+                narrating -> StatusLabel("Your narrator")
                 voice.installed -> GoldButton("Make narrator", { model.chooseNarrator(voice, null) }, finish = Finish.BURNISHED, compact = true)
                 state is PackState.Working -> GoldButton("Downloading ${(state.progress * 100).toInt()}%", { pack?.let(model::cancelPack) }, icon = R.drawable.ic_close, finish = Finish.BURNISHED, compact = true)
                 pack != null -> GoldButton("Get · ${pack.sizeMb} MB", { model.installPack(pack) }, icon = R.drawable.ic_download, compact = true)
@@ -171,7 +171,7 @@ private fun PackCard(pack: VoicePack, state: PackState, model: AppViewModel) {
         Text("${pack.summary} · ${pack.sizeMb} MB", style = Type.Small, color = LocalPalette.current.sand, minLines = 2, maxLines = 2)
         Box(Modifier.padding(top = 10.dp)) {
             when (state) {
-                PackState.Installed -> if (pack.bundled) GoldButton("Built in", { }, icon = R.drawable.ic_check, compact = true) else GoldButton("Remove", { model.removePack(pack) }, icon = R.drawable.ic_trash, finish = Finish.BURNISHED, compact = true)
+                PackState.Installed -> if (pack.bundled) StatusLabel("Built in") else GoldButton("Remove", { model.removePack(pack) }, icon = R.drawable.ic_trash, finish = Finish.BURNISHED, compact = true)
                 PackState.Available -> GoldButton(if (pack.bundled) "Unpack" else "Download", { model.installPack(pack) }, icon = R.drawable.ic_download, compact = true)
                 is PackState.Failed -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(state.message, color = Sunset.Alarm, style = Type.Small)

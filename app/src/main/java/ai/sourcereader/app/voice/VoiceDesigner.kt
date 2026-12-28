@@ -66,7 +66,7 @@ object VoiceDesigner {
     private val negations = setOf("not", "no", "without", "never", "less", "isn't", "avoid")
 
     fun design(prompt: String, catalog: List<VoiceProfile>): VoiceDesign {
-        val words = Regex("[\\p{L}'-]+").findAll(prompt.lowercase()).map { it.value }.toList()
+        val clauses = prompt.lowercase().split(Regex("[,.;:!?\\n]|\\b(?:and|but|with)\\b")).map { clause -> Regex("[\\p{L}'-]+").findAll(clause).map { it.value }.toList() }
         var rate = 1f
         var pitch = 0f
         var warmth = 0f
@@ -78,8 +78,9 @@ object VoiceDesigner {
         val wanted = mutableMapOf<String, Float>()
         val understood = linkedSetOf<String>()
 
-        words.forEachIndexed { index, word ->
-            val context = words.subList(maxOf(0, index - 3), index)
+        // Qualifiers reach only as far as their own clause: "very warm, slow" is not very slow.
+        for (words in clauses) words.forEachIndexed { index, word ->
+            val context = words.subList(maxOf(0, index - 2), index)
             val strength = when {
                 context.any { it in negations } -> -0.7f
                 context.any { it in stronger } -> 1.5f

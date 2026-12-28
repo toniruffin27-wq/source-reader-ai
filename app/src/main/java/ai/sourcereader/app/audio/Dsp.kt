@@ -137,7 +137,9 @@ object Dsp {
             }
             var j = i
             while (j < quiet.size && quiet[j]) j++
-            if (j - i >= 9) for (f in i + 2 until j - 2) gains[f] = target
+            // An "s" or "f" is just as quiet as a breath, but shorter and pressed against a vowel, so
+            // only long gaps inside the clip qualify and their edges are left alone.
+            if (i > 0 && j < quiet.size && j - i >= 16) for (f in i + 5 until j - 6) gains[f] = target
             i = j
         }
         val frame = pcm.rate * FRAME_MS / 1000

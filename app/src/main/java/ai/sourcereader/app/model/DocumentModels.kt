@@ -56,6 +56,7 @@ enum class RemovalReason(val label: String) {
     ADVERTISEMENT("Ads and promotions"),
     NAVIGATION("Navigation and site chrome"),
     DUPLICATE_TITLE("Duplicate titles"),
+    FIGURE_TEXT("Loose figure and table text"),
     MODEL_FLAGGED("Flagged by your cleanup model"),
 }
 

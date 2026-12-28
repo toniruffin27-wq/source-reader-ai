@@ -119,10 +119,10 @@ object Http {
             listOf("error", "message", "detail").firstNotNullOfOrNull { (element[it] as? JsonPrimitive)?.contentOrNull }
         }.getOrNull()
         return when {
+            status == 429 -> "$host is busy. Try again in a minute."
             stated != null -> stated.take(200)
             status == 401 || status == 403 -> "$host refused access ($status)."
             status == 404 -> "$host has nothing at that address (404)."
-            status == 429 -> "$host is busy. Try again in a minute."
             else -> "$host replied with error $status."
         }
     }

@@ -65,8 +65,9 @@ class VoiceRouter(
                 catalogs[provider.id] = emptyList()
                 mutableProblems.value += provider.id to (failure.message ?: "Unavailable")
             }
+            // A slow system engine must not hold back voices that are already known.
+            publish()
         }
-        publish()
     }
 
     fun find(id: String): VoiceProfile? = catalog.value.firstOrNull { it.id == id }

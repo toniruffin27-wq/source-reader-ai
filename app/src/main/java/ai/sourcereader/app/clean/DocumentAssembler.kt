@@ -84,9 +84,11 @@ object DocumentAssembler {
             val last = (starts.getOrNull(i + 1) ?: blocks.size) - 1
             val opening = blocks[first]
             val heading = opening.kind == BlockKind.HEADING || opening.kind == BlockKind.TITLE
-            val subtitle = blocks.getOrNull(first + 1)?.takeIf { heading && it.kind == BlockKind.HEADING && first + 1 <= last && opening.end - opening.start < 24 }
+            val next = blocks.getOrNull(first + 1)?.takeIf { heading && it.kind == BlockKind.HEADING && first + 1 <= last }
+            // "Chapter One" + "The Lamp" read as one name; a book title directly above its first chapter does not.
+            val named = if (next == null) listOf(opening) else if (level != null && opening.level < level && next.level == level) listOf(next) else if (opening.end - opening.start < 24) listOf(opening, next) else listOf(opening)
             val title = when {
-                heading -> listOfNotNull(opening, subtitle).joinToString(" · ") { text.substring(it.start, it.end) }
+                heading -> named.joinToString(" · ") { text.substring(it.start, it.end) }
                 level == null && starts.size > 1 -> "Part ${i + 1}"
                 else -> "Opening"
             }

@@ -17,7 +17,7 @@ class TextCleanerTest {
         listOf(
             line("Journal of Coastal Studies", 0.04f, 8f), line("On the Behaviour of Lamps", 0.12f, 18f, 3f), line("Introduction", 0.2f, 13f, 2.4f),
             line("The harbour lamps were first studied by an inter-", 0.25f, gap = 2f), line("national group whose members disagreed about al-", 0.27f), line("most everything, including the number of lamps and", 0.29f),
-            line("1 The group met only twice.", 0.9f, 7f, 3f), line("Copyright 2024 Coastal Press", 0.95f, 7f, 2f), line("1", 0.97f, 8f, 2f),
+            line("1 The group met only", 0.89f, 7f, 3f), line("twice.", 0.9f, 7f), line("Copyright 2024 Coastal Press", 0.95f, 7f, 2f), line("1", 0.97f, 8f, 2f),
         ),
         listOf(
             line("M. Harker et al.", 0.04f, 8f), line("the colour of the sea at night.", 0.1f), line("A second paragraph begins here and it is long enough", 0.16f, gap = 2.4f), line("to wrap onto another line.", 0.18f),
@@ -96,6 +96,19 @@ class TextCleanerTest {
         val result = TextCleaner.cleanBlocks(listOf(RawBlock(BlockKind.TITLE, "The Lamp"), RawBlock(BlockKind.HEADING, "The Lamp", 1), RawBlock(BlockKind.PARAGRAPH, "It glowed.")), "The Lamp")
         assertEquals(listOf("The Lamp", "It glowed."), texts(result))
         assertEquals(RemovalReason.DUPLICATE_TITLE, result.report.removed.single().reason)
+    }
+
+    @Test
+    fun realHyphensSurviveLineBreaks() {
+        val source = "They built a high-\nlevel plan for English-\nto-German work. The high tide and the level sea were remark-\nable that day, everyone in the town agreed."
+        assertEquals("They built a high-level plan for English-to-German work. The high tide and the level sea were remarkable that day, everyone in the town agreed.", texts(TextCleaner.cleanPlain(source)).single())
+    }
+
+    @Test
+    fun largeFigureLabelsAreNotHeadings() {
+        val page = listOf(line("Input-Input Layer5", 0.2f, 14f, 3f), line("1+2n 2n 2n # 16 32", 0.3f, 14f, 3f), line("The caption explains the figure in an ordinary sentence of body text.", 0.4f, gap = 3f))
+        val headings = TextCleaner.cleanPages(List(3) { page }).blocks.filter { it.kind == BlockKind.HEADING }
+        assertEquals(emptyList<RawBlock>(), headings)
     }
 
     @Test

@@ -104,6 +104,7 @@ class VoiceTest {
     fun negationIntensityAndAccentMatter() {
         assertTrue(VoiceDesigner.design("not warm", catalog).tone.warmth < 0)
         assertTrue(VoiceDesigner.design("slightly bright", catalog).tone.brightness < VoiceDesigner.design("very bright", catalog).tone.brightness)
+        assertEquals(VoiceDesigner.design("unhurried", catalog).tone.rate, VoiceDesigner.design("very warm, unhurried", catalog).tone.rate)
         assertEquals("British", VoiceDesigner.design("a formal British woman", catalog).base?.accent)
         assertEquals("Scottish", VoiceDesigner.design("gentle Scottish storyteller", catalog).base?.accent)
         assertTrue(VoiceDesigner.design("xyzzy", catalog).understood.isEmpty())
