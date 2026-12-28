@@ -34,6 +34,7 @@ test("upstreamRequest speaks both dialects", () => {
   const request = { text: "Hi", voiceId: "ada", modelId: "tts", speed: 1.2 };
   assert.deepEqual(upstreamRequest("speech", request), { model: "tts", input: "Hi", voice: "ada", response_format: "wav", speed: 1.2 });
   assert.equal(upstreamRequest("aligned", request).voice_id, "ada");
+  assert.deepEqual(upstreamRequest("aligned", { ...request, preset: { settings: { temperature: 0.7 } } }).settings, { temperature: 0.7 });
 });
 
 test("API requires a bearer token before any voice route", async (t) => {

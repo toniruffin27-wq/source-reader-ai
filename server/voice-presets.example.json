@@ -2,21 +2,16 @@
   {
     "id": "warm-narrator",
     "name": "Warm narrator",
-    "voiceId": "replace-with-your-provider-voice-id",
-    "modelId": "open-neural-tts",
+    "voiceId": "replace-with-a-voice-id-from-your-server",
+    "modelId": "",
     "language": "en",
-    "stability": 0.45,
-    "similarityBoost": 0.8,
-    "style": 0.25
+    "settings": { "temperature": 0.7 }
   },
   {
     "id": "clear-research",
     "name": "Clear research",
-    "voiceId": "replace-with-your-provider-voice-id",
-    "modelId": "open-neural-tts",
-    "language": "en",
-    "stability": 0.62,
-    "similarityBoost": 0.74,
-    "style": 0.12
+    "voiceId": "replace-with-a-voice-id-from-your-server",
+    "modelId": "",
+    "language": "en"
   }
 ]

@@ -25,16 +25,13 @@ function loadVoicePresets() {
       throw new Error("Each voice preset needs a unique id and valid voiceId.");
     }
     ids.add(id);
-    const bounded = (value, fallback) => Number.isFinite(value) && value >= 0 && value <= 1 ? value : fallback;
     return {
       id,
       name: String(entry.name || "Voice preset").slice(0, 80),
       voiceId,
       modelId: String(entry.modelId || process.env.OPEN_TTS_MODEL_ID || "tts").slice(0, 80),
       language: String(entry.language || "").slice(0, 32),
-      stability: bounded(entry.stability, 0.45),
-      similarityBoost: bounded(entry.similarityBoost, 0.8),
-      style: bounded(entry.style, 0.25),
+      settings: entry.settings && typeof entry.settings === "object" && !Array.isArray(entry.settings) ? entry.settings : undefined,
     };
   });
 }
@@ -161,7 +158,8 @@ export function upstreamRequest(dialect, { text, voiceId, modelId, speed, preset
     model_id: modelId,
     voice_id: voiceId,
     speed,
-    voice_settings: preset ? { stability: preset.stability, similarity_boost: preset.similarityBoost, style: preset.style } : undefined,
+    // Passed through untouched, because every engine names its own controls.
+    settings: preset?.settings,
   };
 }
 
