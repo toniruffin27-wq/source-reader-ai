@@ -25,6 +25,7 @@ import ai.sourcereader.app.voice.DeviceVoiceProvider
 import ai.sourcereader.app.voice.EndpointVoiceProvider
 import ai.sourcereader.app.voice.NeuralVoiceProvider
 import ai.sourcereader.app.voice.QuotaGuard
+import ai.sourcereader.app.voice.SignatureVoices
 import ai.sourcereader.app.voice.VoicePackManager
 import ai.sourcereader.app.voice.VoicePacks
 import ai.sourcereader.app.voice.VoiceRouter
@@ -65,6 +66,8 @@ class AppGraph(private val context: Context) {
                 if (library.records.value.isEmpty()) addWelcome()
                 settings.update { it.copy(seededWelcome = true) }
             }
+            val missing = SignatureVoices.profiles().filter { voice -> settings.settings.value.designedVoices.none { it.id == voice.id } }
+            if (missing.isNotEmpty()) settings.update { it.copy(designedVoices = missing + it.designedVoices) }
         }
         scope.launch {
             router.refresh()

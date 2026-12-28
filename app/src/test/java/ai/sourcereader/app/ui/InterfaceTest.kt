@@ -37,7 +37,10 @@ class InterfaceTest {
 
     @Before
     fun waitForLibrary() {
+        compose.onNodeWithContentDescription("Password").performTextInput("0110")
+        compose.onNodeWithText("Unlock").performClick()
         compose.waitUntil(20_000) { graph.library.records.value.isNotEmpty() }
+        compose.waitUntil(20_000) { graph.router.catalog.value.any { it.name == "MUI" } && graph.router.catalog.value.any { it.name == "ZAY" } }
     }
 
     private fun picture(name: String) {
@@ -62,8 +65,8 @@ class InterfaceTest {
 
     @Test
     fun homeShowsTheNameAndEveryWayIn() {
-        compose.onAllNodesWithText("Source A.I Reader").onFirst().assertIsDisplayed()
-        listOf("Open a file", "Web page", "Scan pages", "Photos", "Listen now").forEach { compose.onNodeWithText(it).assertExists() }
+        compose.onAllNodesWithText("Source AI Reader").onFirst().assertIsDisplayed()
+        listOf("PDF, EPUB, Documents", "Just the text", "Photograph", "Text in image", "Open file / link", "Listen now").forEach { compose.onNodeWithText(it).assertExists() }
         picture("home")
     }
 
@@ -82,6 +85,8 @@ class InterfaceTest {
         compose.onNodeWithText("Search your library").assertExists()
         picture("library")
         tap("Voices")
+        compose.onNodeWithText("MUI").assertExists()
+        compose.onNodeWithText("ZAY").assertExists()
         compose.onNodeWithText("Voice design").assertExists()
         picture("voices")
         compose.onNodeWithText("Voice design").performClick()

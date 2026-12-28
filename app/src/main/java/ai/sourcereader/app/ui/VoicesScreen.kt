@@ -53,7 +53,11 @@ import kotlinx.coroutines.launch
 private enum class VoiceTab(val label: String) { CATALOGUE("Catalogue"), DESIGN("Voice design"), ENGINES("Engines") }
 
 fun describe(voice: VoiceProfile): String = listOf(
-    if (voice.isDesigned) "Your design" else voice.accent.ifBlank { Locale.forLanguageTag(voice.language).displayLanguage }, voice.timbre, voice.pace, voice.emotionalRange,
+    when {
+        voice.id in ai.sourcereader.app.voice.SignatureVoices.ids -> "Built in"
+        voice.isDesigned -> "Your design"
+        else -> voice.accent.ifBlank { Locale.forLanguageTag(voice.language).displayLanguage }
+    }, voice.timbre, voice.pace, voice.emotionalRange,
 ).filter(String::isNotBlank).joinToString(" · ")
 
 @Composable
@@ -61,7 +65,7 @@ fun AuditionButton(voice: VoiceProfile, audition: AuditionState, onToggle: () ->
     val active = audition.voiceId == voice.id
     Box(contentAlignment = Alignment.Center) {
         GoldIconButton(if (active && !audition.preparing) R.drawable.ic_stop else R.drawable.ic_play, if (active) "Stop ${voice.name}" else "Hear ${voice.name}", onToggle, size = 44.dp, finish = if (active) Finish.POLISHED else Finish.BURNISHED)
-        if (active && audition.preparing) CircularProgressIndicator(Modifier.size(50.dp), Sunset.Champagne, 2.dp)
+        if (active && audition.preparing) CircularProgressIndicator(Modifier.size(50.dp), Sunset.Bronze, 2.dp)
     }
 }
 
@@ -107,7 +111,7 @@ private fun Catalogue(model: AppViewModel, padding: PaddingValues, onEdit: (Voic
     val shown = catalog.filter { voice ->
         terms.all { it in voice.searchText || it in languageName(voice).lowercase() } && (register == null || voice.register == register) && (pace == null || voice.pace == pace) &&
             (range == null || voice.emotionalRange == range) && (language == null || languageName(voice) == language) && (!readyOnly || voice.installed) && (!favorites || voice.id in settings.favoriteVoices)
-    }.sortedBy { if (it.id == settings.narratorId) 0 else if (it.isDesigned) 1 else if (it.installed && it.providerId == NeuralVoiceProvider.ID) 2 else if (!it.installed) 3 else 4 }
+    }.sortedBy { if (it.id in ai.sourcereader.app.voice.SignatureVoices.ids) 0 else if (it.id == settings.narratorId) 1 else if (it.isDesigned) 2 else if (it.installed && it.providerId == NeuralVoiceProvider.ID) 3 else if (!it.installed) 4 else 5 }
 
     LazyVerticalGrid(GridCells.Adaptive(330.dp), Modifier.fillMaxSize(), contentPadding = padding, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -156,7 +160,7 @@ private fun VoiceCard(voice: VoiceProfile, narrating: Boolean, favorite: Boolean
                 pack != null -> GoldButton("Get · ${pack.sizeMb} MB", { model.installPack(pack) }, icon = R.drawable.ic_download, compact = true)
             }
             Box(Modifier.weight(1f))
-            if (voice.isDesigned) {
+            if (voice.isDesigned && voice.id !in ai.sourcereader.app.voice.SignatureVoices.ids) {
                 GoldIconButton(R.drawable.ic_edit, "Edit ${voice.name}", { onEdit(voice) }, size = 38.dp)
                 GoldIconButton(R.drawable.ic_trash, "Delete ${voice.name}", { model.deleteDesign(voice) }, size = 38.dp)
             }
@@ -232,7 +236,7 @@ private fun DesignStudio(model: AppViewModel, editing: VoiceProfile?, breadth: B
             understood?.let { found ->
                 Text(
                     if (found.isEmpty()) "None of those words change the sound yet. Try warmth, pace, age, accent or a room." else "Heard: ${found.joinToString(", ")}. Adjust anything by hand.",
-                    Modifier.padding(top = 12.dp), color = if (found.isEmpty()) Sunset.Alarm else Sunset.Champagne,
+                    Modifier.padding(top = 12.dp), color = if (found.isEmpty()) Sunset.Alarm else Sunset.Bronze,
                 )
             }
         }
@@ -289,7 +293,7 @@ private fun Engines(model: AppViewModel) {
         GlassCard(Modifier.fillMaxWidth(), corner = 22.dp, padding = 16.dp) {
             SettingRow(title, detail) { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { actions() } }
             val count = catalog.count { it.providerId == id && it.installed }
-            Text(problems[id] ?: "$count ${if (count == 1) "voice" else "voices"} ready", style = Type.Small, color = if (id in problems) Sunset.Alarm else Sunset.Champagne)
+            Text(problems[id] ?: "$count ${if (count == 1) "voice" else "voices"} ready", style = Type.Small, color = if (id in problems) Sunset.Alarm else Sunset.Bronze)
         }
     }
     Engine("Neural voices on this tablet", "Open-weight models. No connection, nothing leaves the device.", NeuralVoiceProvider.ID)
@@ -345,6 +349,6 @@ private fun EndpointDialog(initial: SpeechEndpoint, model: AppViewModel, onDismi
         if (draft.protocol == EndpointProtocol.SPEECH_API) GoldField(draft.model, { draft = draft.copy(model = it.trim()) }, "Model name, if it needs one")
         LabelledSlider("Most requests in a minute", draft.requestsPerMinute.toFloat(), "${draft.requestsPerMinute}", 5f..240f, { draft = draft.copy(requestsPerMinute = it.toInt()) })
         LabelledSlider("Most characters in a day", draft.charactersPerDay / 10_000f, if (draft.charactersPerDay == 0) "No limit" else "${draft.charactersPerDay / 1000}k", 0f..100f, { draft = draft.copy(charactersPerDay = it.toInt() * 10_000) })
-        result?.let { Text(it, color = if (failed) Sunset.Alarm else Sunset.Champagne) }
+        result?.let { Text(it, color = if (failed) Sunset.Alarm else Sunset.Bronze) }
     }
 }

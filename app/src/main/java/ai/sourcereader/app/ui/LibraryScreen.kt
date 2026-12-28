@@ -153,8 +153,8 @@ fun Cover(record: DocumentRecord, modifier: Modifier) {
         Alignment.TopStart,
     ) {
         Text(
-            record.source.label, Modifier.padding(12.dp).background(Color(0xB30D0613), RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 4.dp),
-            style = Type.Small.copy(fontSize = 12.sp), color = Sunset.Champagne,
+            record.source.label, Modifier.padding(12.dp).background(Color(0xCCF6E4D4), RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 4.dp),
+            style = Type.Small.copy(fontSize = 12.sp), color = Sunset.Ink,
         )
     }
 }

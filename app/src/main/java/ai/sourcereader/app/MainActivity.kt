@@ -18,7 +18,7 @@ class MainActivity : ComponentActivity() {
     internal val model: AppViewModel by viewModels { viewModelFactory { initializer { AppViewModel(application) } } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0))
+        enableEdgeToEdge(SystemBarStyle.light(0xFFF6E2C4.toInt(), 0xFFF6E2C4.toInt()), SystemBarStyle.light(0xFFC47852.toInt(), 0xFFC47852.toInt()))
         super.onCreate(savedInstanceState)
         setContent { SourceReaderScreen(model) }
         if (savedInstanceState == null) receive(intent)

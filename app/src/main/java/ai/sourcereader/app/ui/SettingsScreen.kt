@@ -108,10 +108,10 @@ private fun Research(model: AppViewModel, settings: ReaderSettings) {
 @Composable
 private fun About() {
     SectionTitle("About")
-    Text("Source A.I Reader ${BuildConfig.VERSION_NAME}", Modifier.padding(top = 6.dp))
+    Text("Source AI Reader ${BuildConfig.VERSION_NAME}", Modifier.padding(top = 6.dp))
     Text(
         "Your library, notes and audio stay on this tablet. The app connects only when you open a link, search, download a voice, or use a server you added.\n\n" +
-            "Speech runs on sherpa-onnx with the open KittenTTS, Kokoro and Piper voices. Type is set in Grenze Gotisch, Literata, Hanken Grotesk, Atkinson Hyperlegible and OpenDyslexic. Icons are from Phosphor.",
+            "Speech runs on sherpa-onnx with the open KittenTTS, Kokoro and Piper voices. Type is set in Great Vibes, Grenze Gotisch, Literata, Hanken Grotesk, Atkinson Hyperlegible and OpenDyslexic. Icons are from Phosphor.",
         Modifier.padding(top = 6.dp), style = Type.Small, color = LocalPalette.current.sand,
     )
 }

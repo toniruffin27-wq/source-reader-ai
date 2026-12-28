@@ -131,7 +131,7 @@ private fun Modifier.metal(finish: Finish, interaction: MutableInteractionSource
         }
 }
 
-private fun inkFor(finish: Finish) = if (finish == Finish.POLISHED) Sunset.Ink else Color(0xFFFFF1CC)
+private fun inkFor(finish: Finish) = Sunset.Ink
 
 @Composable
 fun GoldButton(
@@ -144,7 +144,7 @@ fun GoldButton(
         Arrangement.spacedBy(if (compact) 7.dp else 10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
     ) {
         if (icon != null) Icon(painterResource(icon), null, Modifier.size(if (compact) 18.dp else 21.dp), inkFor(finish))
-        Text(text, style = if (compact) Type.Control.copy(fontSize = Type.Small.fontSize) else Type.Control, color = inkFor(finish), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, style = if (compact) Type.Control.copy(fontSize = Type.Small.fontSize) else Type.Control, color = inkFor(finish), maxLines = 2)
     }
 }
 
@@ -153,7 +153,7 @@ fun GoldButton(
 fun StatusLabel(text: String, modifier: Modifier = Modifier) {
     Row(modifier.heightIn(min = 40.dp).padding(horizontal = 4.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
         Icon(painterResource(ai.sourcereader.app.R.drawable.ic_check), null, Modifier.size(17.dp), Sunset.Gold)
-        Text(text, style = Type.Small.copy(fontWeight = Type.Control.fontWeight), color = Sunset.Champagne)
+        Text(text, style = Type.Small.copy(fontWeight = Type.Control.fontWeight), color = Sunset.Ink)
     }
 }
 
@@ -184,7 +184,7 @@ fun GoldChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Mod
 @Composable
 fun <T> GoldSegments(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
     FlowRow(
-        modifier.background(Color(0x59090410), RoundedCornerShape(26.dp)).border(1.dp, LocalPalette.current.hairline, RoundedCornerShape(26.dp)).padding(5.dp),
+        modifier.background(Color(0x66F6E0D0), RoundedCornerShape(26.dp)).border(1.dp, LocalPalette.current.hairline, RoundedCornerShape(26.dp)).padding(5.dp),
         Arrangement.spacedBy(5.dp), Arrangement.spacedBy(5.dp),
     ) {
         options.forEach { (value, label) ->
@@ -208,7 +208,7 @@ fun GoldSwitch(checked: Boolean, onChange: (Boolean) -> Unit, label: String, mod
         Alignment.CenterStart,
     ) {
         Box(
-            Modifier.size(62.dp, 34.dp).background(Brush.horizontalGradient(listOf(Color(0xFF12071A), Color(0xFF2A1030))), CircleShape)
+            Modifier.size(62.dp, 34.dp).background(Brush.horizontalGradient(listOf(Color(0xFFE8C8B4), Color(0xFFD4A090))), CircleShape)
                 .drawWithCache {
                     onDrawWithContent {
                         drawRoundRect(Metal.Burnished, cornerRadius = CornerRadius(size.height / 2), alpha = 0.25f)
@@ -260,7 +260,7 @@ private fun Modifier.groove(fraction: Float) = drawWithCache { grooveDrawing(fra
 
 private fun CacheDrawScope.grooveDrawing(fraction: Float) = onDrawBehind {
     val radius = CornerRadius(size.height / 2)
-    drawRoundRect(Color(0xFF0B0411), cornerRadius = radius)
+    drawRoundRect(Color(0xFFE8CDB8), cornerRadius = radius)
     drawRoundRect(Sunset.Antique.copy(alpha = 0.55f), cornerRadius = radius, style = Stroke(1.dp.toPx()))
     if (fraction > 0f) drawRoundRect(Brush.horizontalGradient(listOf(Sunset.Copper, Sunset.Gold, Sunset.Champagne), endX = (size.width * fraction).coerceAtLeast(1f)), size = Size(size.width * fraction.coerceIn(0f, 1f), size.height), cornerRadius = radius)
 }
@@ -277,7 +277,7 @@ fun LabelledSlider(
     Column(modifier) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Text(title, style = Type.Subheading.copy(fontSize = Type.Body.fontSize))
-            Text(readout, style = Type.Small, color = Sunset.Champagne)
+            Text(readout, style = Type.Small, color = Sunset.Bronze)
         }
         GoldSlider(value, onChange, title, range = range, readout = readout, onFinished = onFinished)
     }
@@ -340,7 +340,7 @@ fun GoldField(
     keyboard: KeyboardOptions = KeyboardOptions.Default, onDone: (() -> Unit)? = null, trailing: @Composable (() -> Unit)? = null,
 ) = FieldFrame(label, modifier, minHeight, value.isEmpty(), placeholder, singleLine, trailing) { interaction, focus ->
     BasicTextField(
-        value, onChange, focus.fillMaxWidth().semantics { contentDescription = label }, textStyle = Type.Body.copy(color = LocalPalette.current.ivory), singleLine = singleLine, cursorBrush = SolidColor(Sunset.Champagne),
+        value, onChange, focus.fillMaxWidth().semantics { contentDescription = label }, textStyle = Type.Body.copy(color = LocalPalette.current.ivory), singleLine = singleLine, cursorBrush = SolidColor(Sunset.Bronze),
         visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None, keyboardOptions = keyboard, keyboardActions = KeyboardActions { onDone?.invoke() }, interactionSource = interaction,
     )
 }
@@ -352,7 +352,7 @@ fun GoldEditor(value: TextFieldValue, onChange: (TextFieldValue) -> Unit, label:
         BasicTextField(
             value, onChange, focus.fillMaxWidth().heightIn(max = maxHeight).semantics { contentDescription = label },
             textStyle = Type.Body.copy(color = LocalPalette.current.ivory, fontFamily = Type.Literata, fontSize = Type.Heading.fontSize * 0.86f, lineHeight = Type.Heading.lineHeight * 1.05f),
-            cursorBrush = SolidColor(Sunset.Champagne), interactionSource = interaction,
+            cursorBrush = SolidColor(Sunset.Bronze), interactionSource = interaction,
         )
     }
 
@@ -366,7 +366,7 @@ private fun FieldFrame(
     Column(modifier) {
         Text(label, Modifier.padding(start = 6.dp, bottom = 6.dp), style = Type.Small, color = LocalPalette.current.sand)
         Row(
-            Modifier.fillMaxWidth().heightIn(min = minHeight).background(Color(0x9E0A0511), RoundedCornerShape(20.dp))
+            Modifier.fillMaxWidth().heightIn(min = minHeight).background(Color(0xE6FFF8F2), RoundedCornerShape(20.dp))
                 .border(if (focused) 2.dp else 1.dp, if (focused) Metal.Rim else SolidColor(LocalPalette.current.hairline), RoundedCornerShape(20.dp))
                 // The whole frame is the target, not just the line of text inside it.
                 .pointerInput(Unit) { detectTapGestures { requester.requestFocus() } }.padding(horizontal = 17.dp, vertical = 12.dp),
@@ -385,7 +385,7 @@ private fun FieldFrame(
 fun GoldDialog(title: String, onDismiss: () -> Unit, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            modifier.padding(20.dp).imePadding().widthIn(max = 600.dp).fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF35163C), Color(0xFF170A20))), RoundedCornerShape(28.dp))
+            modifier.padding(20.dp).imePadding().widthIn(max = 600.dp).fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFFF8EBDD), Color(0xFFF0D4C0))), RoundedCornerShape(28.dp))
                 .border(1.dp, Metal.Rim, RoundedCornerShape(28.dp)).padding(24.dp),
             Arrangement.spacedBy(16.dp),
         ) {
@@ -401,7 +401,7 @@ fun GoldDialog(title: String, onDismiss: () -> Unit, modifier: Modifier = Modifi
 fun SideSheet(visible: Boolean, onDismiss: () -> Unit, title: String, wide: Boolean, content: @Composable ColumnScope.() -> Unit) {
     val still = LocalReduceMotion.current
     AnimatedVisibility(visible, enter = fadeIn(if (still) snap() else tween(180)), exit = fadeOut(if (still) snap() else tween(180))) {
-        Box(Modifier.fillMaxSize().background(Color(0xB3060309)).pointerInput(Unit) { detectTapGestures { onDismiss() } })
+        Box(Modifier.fillMaxSize().background(Color(0x66C47852)).pointerInput(Unit) { detectTapGestures { onDismiss() } })
     }
     Box(Modifier.fillMaxSize(), if (wide) Alignment.CenterEnd else Alignment.BottomCenter) {
         val move = if (still) snap<IntOffset>() else spring(0.86f, Spring.StiffnessMediumLow, IntOffset(1, 1))
@@ -413,7 +413,7 @@ fun SideSheet(visible: Boolean, onDismiss: () -> Unit, title: String, wide: Bool
             val shape = if (wide) RoundedCornerShape(topStart = 30.dp, bottomStart = 30.dp) else RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
             Column(
                 (if (wide) Modifier.fillMaxHeight().width(560.dp) else Modifier.fillMaxWidth().fillMaxHeight(0.93f))
-                    .background(Brush.verticalGradient(listOf(Color(0xFF241030), Color(0xFF150A1F), Color(0xFF33121F))), shape).border(1.dp, Metal.Rim, shape)
+                    .background(Brush.verticalGradient(listOf(Color(0xF2F8EBDD), Color(0xF2F0D4C0), Color(0xF2E8C4AE))), shape).border(1.dp, Metal.Rim, shape)
                     .pointerInput(Unit) { detectTapGestures { } }.systemBarsPadding().imePadding().padding(start = 24.dp, end = 24.dp, top = 20.dp),
             ) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {

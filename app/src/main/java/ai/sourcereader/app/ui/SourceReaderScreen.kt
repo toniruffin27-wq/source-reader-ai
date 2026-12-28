@@ -99,7 +99,12 @@ fun SourceReaderScreen(model: AppViewModel) {
         research = { model.sheet(Sheet.SEARCH) },
     )
 
+    var unlocked by rememberSaveable { mutableStateOf(false) }
     SourceTheme(settings.highContrast, settings.reduceMotion) {
+        if (!unlocked) {
+            LockScreen { unlocked = true }
+            return@SourceTheme
+        }
         SunsetBackdrop(if (ui.readerOpen) 0.42f else 1f) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val breadth = when { maxWidth >= 1000.dp -> Breadth.WIDE; maxWidth >= 640.dp -> Breadth.MEDIUM; else -> Breadth.COMPACT }
@@ -147,15 +152,16 @@ private fun Browse(model: AppViewModel, ui: UiState, breadth: Breadth, actions: 
             body(Modifier.weight(1f).fillMaxWidth())
             MiniPlayer(model, Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
             Row(
-                Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xE6200E2A), Color(0xF20D0613)))).navigationBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xE6F0D4C0), Color(0xF2E0B898)))).navigationBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp),
                 Arrangement.SpaceEvenly,
             ) { Destinations(model, ui, small = true) }
         }
     } else {
         Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Column(
-                Modifier.fillMaxHeight().padding(start = 14.dp, top = 14.dp, bottom = 14.dp).width(104.dp).background(Color(0x66100618), RoundedCornerShape(30.dp))
-                    .border(1.dp, LocalPalette.current.hairline, RoundedCornerShape(30.dp)).verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
+                Modifier.fillMaxHeight().padding(start = 14.dp, top = 14.dp, bottom = 14.dp).width(118.dp)
+                    .background(Brush.verticalGradient(listOf(Color(0xFFF6E4D4), Color(0xFFE4BCA4), Color(0xFFD4A48C))), RoundedCornerShape(32.dp))
+                    .border(2.dp, Metal.Rim, RoundedCornerShape(32.dp)).verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
                 Arrangement.spacedBy(9.dp), Alignment.CenterHorizontally,
             ) {
                 Image(painterResource(R.drawable.app_emblem), null, Modifier.size(62.dp))
@@ -177,7 +183,7 @@ private fun Destinations(model: AppViewModel, ui: UiState, small: Boolean) {
     fun Item(label: String, icon: Int, selected: Boolean, onClick: () -> Unit) {
         Column(Modifier.widthIn(min = if (small) 54.dp else 88.dp), Arrangement.spacedBy(3.dp), Alignment.CenterHorizontally) {
             GoldIconButton(icon, label, onClick, size = if (small) 42.dp else 50.dp, finish = if (selected) Finish.POLISHED else Finish.BURNISHED)
-            Text(label, style = Type.Small.copy(fontSize = Type.Small.fontSize * if (small) 0.86f else 1f), color = if (selected) Sunset.Champagne else LocalPalette.current.sand, maxLines = 1, textAlign = TextAlign.Center)
+            Text(label, style = Type.Small.copy(fontSize = Type.Small.fontSize * if (small) 0.86f else 1f), color = Sunset.Ink, maxLines = 1, textAlign = TextAlign.Center)
         }
     }
     Screen.entries.forEach { screen ->
@@ -230,7 +236,7 @@ private fun Notices(model: AppViewModel, ui: UiState, modifier: Modifier) {
 @Composable
 private fun Pill(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
     Row(
-        modifier.background(Brush.verticalGradient(listOf(Color(0xFA3A1840), Color(0xFA1C0D26))), RoundedCornerShape(26.dp)).border(1.dp, Metal.Rim, RoundedCornerShape(26.dp)).padding(horizontal = 20.dp, vertical = 10.dp),
+        modifier.background(Brush.verticalGradient(listOf(Color(0xF2F8EBDD), Color(0xF2E8C8B0))), RoundedCornerShape(26.dp)).border(1.dp, Metal.Rim, RoundedCornerShape(26.dp)).padding(horizontal = 20.dp, vertical = 10.dp),
         Arrangement.spacedBy(16.dp), Alignment.CenterVertically, content,
     )
 }

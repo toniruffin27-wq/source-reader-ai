@@ -289,8 +289,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         say("${voice.name} was saved to your voices.")
     }
 
-    fun deleteDesign(voice: VoiceProfile) = updateSettings {
-        it.copy(designedVoices = it.designedVoices.filterNot { existing -> existing.id == voice.id }, narratorId = if (it.narratorId == voice.id) ReaderSettings.DEFAULT_NARRATOR else it.narratorId)
+    fun deleteDesign(voice: VoiceProfile) {
+        if (voice.id in ai.sourcereader.app.voice.SignatureVoices.ids) return say("MUI and ZAY stay in the app.")
+        updateSettings {
+            it.copy(designedVoices = it.designedVoices.filterNot { existing -> existing.id == voice.id }, narratorId = if (it.narratorId == voice.id) ReaderSettings.DEFAULT_NARRATOR else it.narratorId)
+        }
     }
 
     suspend fun testEndpoint(endpoint: SpeechEndpoint): Result<Int> = try {

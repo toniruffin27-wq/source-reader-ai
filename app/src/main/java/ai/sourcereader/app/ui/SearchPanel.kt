@@ -74,7 +74,7 @@ private fun ResultCard(result: ResearchResult, fetching: Boolean, queued: Boolea
             listOf(result.citation.authors.take(3).joinToString(", ") + if (result.citation.authors.size > 3) " and others" else "", result.citation.year, result.citation.venue).filter(String::isNotBlank).joinToString(" · "),
             Modifier.padding(top = 4.dp), style = Type.Small, color = LocalPalette.current.sand, maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
-        Text("${result.fullText.label} · ${result.connectors.joinToString(", ")}", Modifier.padding(top = 2.dp), style = Type.Small, color = if (result.fullText <= FullText.WEB) Sunset.Champagne else LocalPalette.current.sand)
+        Text("${result.fullText.label} · ${result.connectors.joinToString(", ")}", Modifier.padding(top = 2.dp), style = Type.Small, color = if (result.fullText <= FullText.WEB) Sunset.Bronze else LocalPalette.current.sand)
         if (result.abstract.isNotBlank()) Text(result.abstract, Modifier.padding(top = 8.dp), style = Type.Body.copy(fontSize = Type.Small.fontSize * 1.06f), maxLines = if (open) 40 else 3, overflow = TextOverflow.Ellipsis)
         FlowRow(Modifier.padding(top = 12.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
             GoldButton(
@@ -118,7 +118,7 @@ private fun QueueRow(record: DocumentRecord, index: Int, count: Int, current: Bo
             GoldIconButton(R.drawable.ic_play, "Play ${record.title}", { model.openDocument(record.id, play = true) }, size = 42.dp, finish = if (current) Finish.POLISHED else Finish.BURNISHED)
             Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
                 Text(record.title, style = Type.Subheading, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(if (current) "Playing now" else listeningTime(record.wordCount, 1 - (record.playback?.progress ?: 0f)), style = Type.Small, color = if (current) Sunset.Champagne else LocalPalette.current.sand)
+                Text(if (current) "Playing now" else listeningTime(record.wordCount, 1 - (record.playback?.progress ?: 0f)), style = Type.Small, color = if (current) Sunset.Bronze else LocalPalette.current.sand)
             }
             GoldIconButton(R.drawable.ic_up, "Move ${record.title} up", { model.moveInQueue(record.id, -1) }, size = 38.dp, enabled = index > 0)
             GoldIconButton(R.drawable.ic_down, "Move ${record.title} down", { model.moveInQueue(record.id, 1) }, size = 38.dp, enabled = index < count - 1)

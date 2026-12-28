@@ -61,7 +61,7 @@ fun DictionaryScreen(model: AppViewModel, breadth: Breadth) {
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(rule.pattern, style = Type.Subheading, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(rule.replacement.ifBlank { "Spelled out" }, color = Sunset.Champagne, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(rule.replacement.ifBlank { "Spelled out" }, color = Sunset.Bronze, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${rule.kind.label} · ${record?.let { "Only in ${it.title}" } ?: "Everywhere"}", style = Type.Small, color = LocalPalette.current.sand, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     GoldSwitch(rule.enabled, { model.saveRule(rule.copy(enabled = it), record?.id) }, "Use ${rule.pattern}")
@@ -98,7 +98,7 @@ private fun Bench(model: AppViewModel, open: DocumentRecord?) {
             if (voice != null) AuditionButton(voice, audition) { model.auditions.toggle(voice, settings.prosody, spoken) }
             Column(Modifier.weight(1f)) {
                 Text("The narrator will say", style = Type.Small, color = LocalPalette.current.sand)
-                Text(spoken.ifBlank { "Nothing" }, style = Type.Body.copy(fontFamily = Type.Literata), color = Sunset.Champagne)
+                Text(spoken.ifBlank { "Nothing" }, style = Type.Body.copy(fontFamily = Type.Literata), color = Sunset.Bronze)
             }
         }
         audition.problem?.let { Text(it, color = Sunset.Alarm, style = Type.Small) }

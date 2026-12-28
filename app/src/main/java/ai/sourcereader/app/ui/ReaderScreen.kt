@@ -135,7 +135,7 @@ fun ReaderScreen(model: AppViewModel, breadth: Breadth) {
             }
             if (breadth == Breadth.WIDE) AnimatedVisibility(panel != null) {
                 Column(
-                    Modifier.padding(end = 18.dp, bottom = 10.dp).width(364.dp).fillMaxHeight().background(Color(0x8C12081B), RoundedCornerShape(26.dp)).border(1.dp, LocalPalette.current.hairline, RoundedCornerShape(26.dp)).padding(18.dp),
+                    Modifier.padding(end = 18.dp, bottom = 10.dp).width(364.dp).fillMaxHeight().background(Color(0xCCF6E4D4), RoundedCornerShape(26.dp)).border(1.dp, Metal.Rim, RoundedCornerShape(26.dp)).padding(18.dp),
                 ) { document?.let { PanelContent(model, it, panel ?: ReaderPanel.CONTENTS) { start, end, name -> dialog = ReaderDialog.Export(TextRange(start, end), name) } } }
             }
         }
@@ -259,7 +259,7 @@ private fun SelectionBar(model: AppViewModel, document: OpenDocument, selection:
         selection.value = null
     }
     FlowRow(
-        Modifier.padding(horizontal = 12.dp).widthIn(max = 760.dp).background(Brush.verticalGradient(listOf(Color(0xFA3A1840), Color(0xFA1A0B24))), RoundedCornerShape(26.dp)).border(1.dp, Metal.Rim, RoundedCornerShape(26.dp)).padding(12.dp),
+        Modifier.padding(horizontal = 12.dp).widthIn(max = 760.dp).background(Brush.verticalGradient(listOf(Color(0xF2F8EBDD), Color(0xF2E8C4AE))), RoundedCornerShape(26.dp)).border(1.dp, Metal.Rim, RoundedCornerShape(26.dp)).padding(12.dp),
         Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Arrangement.spacedBy(8.dp),
     ) {
         GoldButton("Listen", {
@@ -331,7 +331,7 @@ private fun PlayerDeck(model: AppViewModel, state: PlayerState, document: OpenDo
                 GoldIconButton(R.drawable.ic_skip_back, "Previous sentence", { player.skipSentence(-1) }, size = 50.dp)
                 Box(contentAlignment = Alignment.Center) {
                     GoldIconButton(if (state.playing) R.drawable.ic_pause else R.drawable.ic_play, if (state.playing) "Pause" else "Play", player::toggle, size = 68.dp, finish = Finish.POLISHED)
-                    if (state.waiting) CircularProgressIndicator(Modifier.size(78.dp).semantics { contentDescription = "Preparing speech" }, Sunset.Champagne, 3.dp)
+                    if (state.waiting) CircularProgressIndicator(Modifier.size(78.dp).semantics { contentDescription = "Preparing speech" }, Sunset.Bronze, 3.dp)
                 }
                 GoldIconButton(R.drawable.ic_skip_forward, "Next sentence", { player.skipSentence(1) }, size = 50.dp)
                 GoldIconButton(R.drawable.ic_chapter_next, "Next chapter", { player.skipChapter(1) }, size = 44.dp, enabled = state.chapterIndex < document.content.chapters.lastIndex)
