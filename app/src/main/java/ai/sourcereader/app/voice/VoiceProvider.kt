@@ -1,52 +1,28 @@
 package ai.sourcereader.app.voice
 
-data class VoiceOption(
-    val id: String,
-    val providerId: String,
-    val name: String,
-    val language: String = "",
-    val description: String = "",
-    val offline: Boolean,
-    val voiceId: String? = null,
-    val presetId: String? = null,
-    val accent: String = "",
-    val timbre: String = "",
-    val pace: String = "",
-    val emotionalRange: Set<String> = emptySet(),
-)
+import ai.sourcereader.app.audio.Pcm
+import ai.sourcereader.app.audio.SpokenTiming
+import ai.sourcereader.app.model.VoiceProfile
 
-data class AlignedCharacter(val character: String, val startMs: Long, val endMs: Long)
+data class SpeechRequest(val text: String, val voice: VoiceProfile, val rate: Float = 1f)
 
-data class SpeechAudio(
-    val bytes: ByteArray,
-    val mimeType: String,
-    val alignment: List<AlignedCharacter>,
-)
+/** [timings] is empty when the engine cannot report them; the aligner then measures the audio. */
+class SpeechResult(val pcm: Pcm, val timings: List<SpokenTiming> = emptyList())
 
+/**
+ * A hot-swappable voice module. Implementations only turn text into audio; pauses, emphasis,
+ * colour, loudness, alignment and caching are shared, so a new module is one class.
+ */
 interface VoiceProvider {
     val id: String
     val label: String
-    suspend fun voices(): List<VoiceOption>
+
+    /** False when using this module needs a network the reader may not have. */
+    val offline: Boolean
+
+    suspend fun catalog(): List<VoiceProfile>
+    suspend fun synthesize(request: SpeechRequest): SpeechResult
+    fun release() = Unit
 }
 
-interface CloudSpeechProvider : VoiceProvider {
-    suspend fun synthesize(
-        text: String,
-        voiceId: String,
-        presetId: String? = null,
-        voiceProfilePrompt: String? = null,
-    ): SpeechAudio
-}
-
-interface VoiceDesignProvider {
-    val supportsVoiceDesign: Boolean
-    suspend fun design(description: String): VoiceOption
-}
-
-class VoiceRegistry(providers: List<VoiceProvider>) {
-    private val byId = providers.associateBy(VoiceProvider::id)
-
-    fun provider(id: String): VoiceProvider? = byId[id]
-
-    suspend fun voices(): List<VoiceOption> = byId.values.flatMap { it.voices() }
-}
+class VoiceUnavailable(message: String, cause: Throwable? = null) : Exception(message, cause)

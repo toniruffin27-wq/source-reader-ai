@@ -1,196 +1,68 @@
 package ai.sourcereader.app.ui
 
+import ai.sourcereader.app.R
+import ai.sourcereader.app.model.MarkKind
+import ai.sourcereader.app.model.PronunciationRule
+import ai.sourcereader.app.model.Role
+import ai.sourcereader.app.model.RuleKind
+import ai.sourcereader.app.model.RuleScope
+import ai.sourcereader.app.model.VoiceProfile
+import ai.sourcereader.app.playback.ExportFormat
+import ai.sourcereader.app.playback.PlayerController
+import ai.sourcereader.app.playback.SleepTimer
+import ai.sourcereader.app.speech.SpeechNormalizer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import ai.sourcereader.app.data.SpeechChunker
-import ai.sourcereader.app.voice.VoiceOption
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
-internal fun PasteDialog(onDismiss: () -> Unit, onCreate: (String, String) -> Unit) {
-    var title by remember { mutableStateOf("") }
-    var text by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Paste or compose text") },
-        text = {
-            Column {
-                OutlinedTextField(title, { title = it }, label = { Text("Title (optional)") }, singleLine = true)
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    text,
-                    { text = it },
-                    label = { Text("Text to read") },
-                    modifier = Modifier.fillMaxWidth().height(220.dp),
-                )
-            }
-        },
-        confirmButton = { Button(onClick = { if (text.isNotBlank()) onCreate(title, text) }, enabled = text.isNotBlank()) { Text("Add & read") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
-}
-
-@Composable
-internal fun UrlDialog(onDismiss: () -> Unit, onImport: (String) -> Unit) {
-    var url by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Read a web article") },
-        text = {
-            Column {
-                Text("Reader mode removes navigation, sidebars, scripts, and repeated page chrome. HTTPS URLs only.")
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(url, { url = it }, label = { Text("https://…") }, singleLine = true)
-            }
-        },
-        confirmButton = {
-            Button(onClick = { onImport(url.trim()) }, enabled = url.startsWith("https://")) { Text("Import article") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
-}
-
-@Composable
-internal fun VoicePickerDialog(
-    voices: List<VoiceOption>,
-    selectedId: String,
-    onDismiss: () -> Unit,
-    onChoose: (VoiceOption) -> Unit,
-    onPreview: (VoiceOption) -> Unit,
-    onRefreshCloud: () -> Unit,
-) {
-    var query by remember { mutableStateOf("") }
-    val filtered = voices.filter {
-        listOf(it.name, it.language, it.description, it.providerId, it.accent, it.timbre, it.pace)
-            .plus(it.emotionalRange)
-            .any { value -> value.contains(query, true) }
+fun VoicePicker(model: AppViewModel, title: String, selected: String, onDismiss: () -> Unit, onReset: (() -> Unit)? = null, onChoose: (VoiceProfile) -> Unit) {
+    val catalog by model.router.catalog.collectAsStateWithLifecycle()
+    val audition by model.auditions.state.collectAsStateWithLifecycle()
+    val settings by model.settings.collectAsStateWithLifecycle()
+    var query by rememberSaveable { mutableStateOf("") }
+    fun leave(action: () -> Unit) {
+        model.auditions.stop()
+        action()
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Voice library") },
-        text = {
-            Column(Modifier.fillMaxWidth()) {
-                OutlinedTextField(query, { query = it }, label = { Text("Search voices and languages") }, singleLine = true)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
-                    OutlinedButton(onClick = onRefreshCloud) { Text("Refresh cloud voices") }
-                    Text("Offline voices are labeled.", style = MaterialTheme.typography.labelSmall, modifier = Modifier.align(Alignment.CenterVertically))
-                }
-                LazyColumn(Modifier.height(300.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(filtered) { voice ->
-                        Card {
-                            Row(
-                                Modifier.fillMaxWidth().padding(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(voice.name, fontWeight = FontWeight.Medium)
-                                    Text(
-                                        listOf(voice.providerId, voice.language, voice.accent, voice.timbre, voice.pace)
-                                            .filter(String::isNotBlank).joinToString(" · ")
-                                            .ifBlank { if (voice.offline) "Offline" else "Online endpoint" },
-                                        style = MaterialTheme.typography.labelSmall,
-                                    )
-                                }
-                                TextButton(onClick = { onPreview(voice) }) { Text("Preview") }
-                                TextButton(onClick = { onChoose(voice) }) { Text(if ("${voice.providerId}:${voice.id}" == selectedId) "Selected" else "Use") }
-                            }
-                        }
+    val terms = query.lowercase().split(' ').filter(String::isNotBlank)
+    val shown = catalog.filter { voice -> voice.installed && terms.all { it in voice.searchText } }.sortedBy { if (it.id == selected) 0 else if (it.id in settings.favoriteVoices) 1 else 2 }
+    GoldDialog(title, { leave(onDismiss) }, actions = {
+        if (onReset != null) GoldButton("Same as narrator", { leave(onReset) }, finish = Finish.BURNISHED)
+        GoldButton("More voices", {
+            leave(onDismiss)
+            model.show(Screen.VOICES)
+        }, icon = R.drawable.ic_download, finish = Finish.BURNISHED)
+        GoldButton("Close", { leave(onDismiss) })
+    }) {
+        GoldField(query, { query = it }, "Search voices", placeholder = "warm, deep, British, measured…")
+        audition.problem?.let { Text(it, color = Sunset.Alarm, style = Type.Small) }
+        if (shown.isEmpty()) Text("No installed voice matches that.")
+        shown.take(60).forEach { voice ->
+            GlassCard(Modifier.fillMaxWidth(), corner = 18.dp, padding = 11.dp, onClick = { leave { onChoose(voice) } }) {
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                    AuditionButton(voice, audition) { model.auditions.toggle(voice, settings.prosody) }
+                    Column(Modifier.weight(1f)) {
+                        Text(voice.name, style = Type.Subheading)
+                        Text(describe(voice), style = Type.Small, color = LocalPalette.current.sand, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
-                    if (filtered.isEmpty()) item { Text("No matching voices.") }
-                }
-                Spacer(Modifier.height(6.dp))
-                Text("Narrator profiles can be designed and saved in Settings.", style = MaterialTheme.typography.labelSmall)
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
-    )
-}
-
-@Composable
-internal fun CharacterVoicesDialog(
-    text: String,
-    voices: List<VoiceOption>,
-    current: Map<String, String>,
-    onDismiss: () -> Unit,
-    onSave: (Map<String, String>) -> Unit,
-) {
-    val speakers = remember(text) { SpeechChunker.dialogue(text).mapNotNull { it.speaker }.distinct() }
-    var assignments by remember(current) { mutableStateOf(current) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Character voices") },
-        text = {
-            if (speakers.isEmpty()) {
-                Text("No dialogue labels detected. Add lines like “Narrator: …” or “Mira: …” to assign local voices.")
-            } else {
-                LazyColumn(Modifier.height(280.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(speakers) { speaker ->
-                        CharacterVoiceRow(
-                            speaker = speaker,
-                            voices = voices,
-                            selected = assignments[speaker].orEmpty(),
-                            onSelect = { assignments = assignments + (speaker to it) },
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(onClick = { onSave(assignments) }) { Text("Save voices") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
-}
-
-@Composable
-private fun CharacterVoiceRow(
-    speaker: String,
-    voices: List<VoiceOption>,
-    selected: String,
-    onSelect: (String) -> Unit,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Column {
-        Text(speaker, fontWeight = FontWeight.SemiBold)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { expanded = true }) {
-                Text(voices.firstOrNull { "${it.providerId}:${it.id}" == selected }?.name ?: "Choose local voice")
-            }
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                voices.forEach { voice ->
-                    DropdownMenuItem(
-                        text = { Text("${voice.name}${if (voice.offline) " · offline" else ""}") },
-                        onClick = {
-                            onSelect("${voice.providerId}:${voice.id}")
-                            expanded = false
-                        },
-                    )
+                    GoldButton(if (voice.id == selected) "Selected" else "Use", { leave { onChoose(voice) } }, finish = if (voice.id == selected) Finish.POLISHED else Finish.BURNISHED, compact = true)
                 }
             }
         }
@@ -198,17 +70,130 @@ private fun CharacterVoiceRow(
 }
 
 @Composable
-internal fun NoteDialog(
-    note: String,
-    onNoteChange: (String) -> Unit,
-    onDismiss: () -> Unit,
-    onSave: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Note on current sentence") },
-        text = { OutlinedTextField(note, onNoteChange, label = { Text("Your note") }, modifier = Modifier.fillMaxWidth()) },
-        confirmButton = { Button(onClick = onSave, enabled = note.isNotBlank()) { Text("Save note") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+fun SpeedDialog(speed: Float, onSpeed: (Float) -> Unit, onDismiss: () -> Unit) {
+    GoldDialog("Reading speed", onDismiss, actions = { GoldButton("Done", onDismiss) }) {
+        GoldText(speedLabel(speed), Type.Title.copy(fontFamily = Type.Grotesk))
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            GoldIconButton(R.drawable.ic_minus, "Slower", { onSpeed(speed - 0.05f) }, size = 44.dp, enabled = speed > PlayerController.MIN_SPEED)
+            GoldSlider(speed, onSpeed, "Reading speed", Modifier.weight(1f), PlayerController.MIN_SPEED..PlayerController.MAX_SPEED, speedLabel(speed))
+            GoldIconButton(R.drawable.ic_plus, "Faster", { onSpeed(speed + 0.05f) }, size = 44.dp, enabled = speed < PlayerController.MAX_SPEED)
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f, 2.5f, 3f, 4f).forEach { GoldChip(speedLabel(it), it == speed, { onSpeed(it) }) }
+        }
+        Text("Pitch stays natural at every speed.", style = Type.Small, color = LocalPalette.current.sand)
+    }
+}
+
+@Composable
+fun SleepDialog(current: SleepTimer?, onDismiss: () -> Unit, onChoose: (SleepTimer?) -> Unit) {
+    var minutes by rememberSaveable { mutableFloatStateOf(25f) }
+    GoldDialog("Sleep timer", onDismiss, actions = {
+        if (current != null) GoldButton("Turn off", { onChoose(null) }, finish = Finish.BURNISHED)
+        GoldButton("Start ${minutes.toInt()} min", { onChoose(SleepTimer.Countdown(minutes.toInt() * 60_000L)) }, icon = R.drawable.ic_moon)
+    }) {
+        if (current is SleepTimer.Countdown) Text("Stops in ${clock(current.remainingMs)}.")
+        if (current == SleepTimer.EndOfChapter) Text("Stops at the end of this section.")
+        GoldButton("End of this section", { onChoose(SleepTimer.EndOfChapter) }, icon = R.drawable.ic_contents, finish = Finish.BURNISHED)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(5, 10, 15, 30, 45, 60).forEach { choice -> GoldChip("$choice min", false, { onChoose(SleepTimer.Countdown(choice * 60_000L)) }) }
+        }
+        LabelledSlider("Or choose a time", minutes, "${minutes.toInt()} min", 1f..180f, { minutes = it })
+        Text("The voice fades out over the last ten seconds.", style = Type.Small, color = LocalPalette.current.sand)
+    }
+}
+
+@Composable
+fun NoteDialog(quote: String, initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var note by rememberSaveable { mutableStateOf(initial) }
+    GoldDialog(if (initial.isEmpty()) "Add a note" else "Edit note", onDismiss, actions = {
+        GoldButton("Cancel", onDismiss, finish = Finish.BURNISHED)
+        GoldButton("Save note", { onSave(note.trim()) }, enabled = note.isNotBlank())
+    }) {
+        Text("“$quote”", style = Type.Body.copy(fontFamily = Type.Literata), color = LocalPalette.current.sand, maxLines = 4, overflow = TextOverflow.Ellipsis)
+        GoldField(note, { note = it }, "Your note", singleLine = false, minHeight = 110.dp)
+    }
+}
+
+/** Per-passage delivery: the same controls SSML offers, without writing tags. */
+@Composable
+fun ProsodyDialog(onDismiss: () -> Unit, onClear: () -> Unit, onApply: (MarkKind, Float) -> Unit) {
+    var kind by rememberSaveable { mutableStateOf(MarkKind.EMPHASIS) }
+    var value by rememberSaveable { mutableFloatStateOf(0.6f) }
+    val choices = listOf(MarkKind.EMPHASIS to "Emphasis", MarkKind.PAUSE to "Pause before", MarkKind.RATE to "Speed", MarkKind.PITCH to "Pitch", MarkKind.VOLUME to "Volume", MarkKind.SPELL to "Spell out")
+    GoldDialog("Delivery of this passage", onDismiss, actions = {
+        GoldButton("Clear all", onClear, icon = R.drawable.ic_eraser, finish = Finish.BURNISHED)
+        GoldButton("Apply", { onApply(kind, value) }, icon = R.drawable.ic_check)
+    }) {
+        GoldSegments(choices, kind, {
+            kind = it
+            value = when (it) { MarkKind.PAUSE -> 700f; MarkKind.RATE -> 0.85f; MarkKind.PITCH -> 1.5f; MarkKind.VOLUME -> 3f; else -> 0.6f }
+        })
+        when (kind) {
+            MarkKind.EMPHASIS -> LabelledSlider("Strength", value, if (value < 0) "Softer" else if (value > 0.8f) "Strong" else "Moderate", -0.5f..1f, { value = it })
+            MarkKind.PAUSE -> LabelledSlider("Length", value, "%.1f s".format(value / 1000), 100f..4000f, { value = Math.round(it / 50) * 50f })
+            MarkKind.RATE -> LabelledSlider("Speed of these words", value, speedLabel(value), 0.5f..1.8f, { value = Math.round(it * 20) / 20f })
+            MarkKind.PITCH -> LabelledSlider("Pitch", value, "%+.1f semitones".format(value), -5f..5f, { value = Math.round(it * 2) / 2f })
+            MarkKind.VOLUME -> LabelledSlider("Volume", value, "%+.0f dB".format(value), -12f..6f, { value = Math.round(it).toFloat() })
+            else -> Text("Each letter is read separately.")
+        }
+        Text("Marked words get a dotted gold underline.", style = Type.Small, color = LocalPalette.current.sand)
+    }
+}
+
+@Composable
+fun SpeakerDialog(characters: List<String>, current: String?, onDismiss: () -> Unit, onChoose: (String?) -> Unit) {
+    var name by rememberSaveable { mutableStateOf("") }
+    GoldDialog("Who says this?", onDismiss, actions = {
+        GoldButton("Detect again", { onChoose(null) }, icon = R.drawable.ic_undo, finish = Finish.BURNISHED)
+        GoldButton("Add speaker", { onChoose(name.trim()) }, icon = R.drawable.ic_plus, enabled = name.isNotBlank())
+    }) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            (listOf(Role.NARRATOR) + characters.filter { it !in Role.reserved }).forEach { GoldChip(it, it == current, { onChoose(it) }) }
+        }
+        GoldField(name, { name = it.take(40) }, "Someone new", placeholder = "Name")
+    }
+}
+
+@Composable
+fun ExportDialog(initialName: String, onDismiss: () -> Unit, onExport: (String, ExportFormat, Boolean) -> Unit) {
+    var name by rememberSaveable { mutableStateOf(initialName.replace('\n', ' ').trim()) }
+    var format by rememberSaveable { mutableStateOf(ExportFormat.M4A) }
+    var keep by rememberSaveable { mutableStateOf(true) }
+    GoldDialog("Save as audio", onDismiss, actions = {
+        GoldButton("Cancel", onDismiss, finish = Finish.BURNISHED)
+        GoldButton("Make file", { onExport(name.ifBlank { "Clip" }, format, keep) }, icon = R.drawable.ic_export)
+    }) {
+        GoldField(name, { name = it }, "File name")
+        GoldSegments(ExportFormat.entries.map { it to if (it == ExportFormat.M4A) "M4A, small" else "WAV, lossless" }, format, { format = it })
+        ToggleRow("Remember this clip", "Lists it under Marks.", keep) { keep = it }
+    }
+}
+
+@Composable
+fun RuleDialog(initial: PronunciationRule, documentId: String?, model: AppViewModel, isNew: Boolean, onDismiss: () -> Unit) {
+    val settings by model.settings.collectAsStateWithLifecycle()
+    var rule by remember { mutableStateOf(initial) }
+    val problem = if (rule.pattern.isBlank()) null else SpeechNormalizer.compile(rule).exceptionOrNull()?.let { "That pattern is not valid: ${it.message?.lineSequence()?.first()}" }
+    val complete = rule.pattern.isNotBlank() && problem == null && (rule.replacement.isNotBlank() || rule.kind == RuleKind.ACRONYM || rule.kind == RuleKind.REGEX)
+    GoldDialog(if (isNew) "New pronunciation" else "Edit pronunciation", onDismiss, actions = {
+        GoldButton("Cancel", onDismiss, finish = Finish.BURNISHED)
+        GoldButton("Save", {
+            model.saveRule(rule, documentId)
+            onDismiss()
+        }, icon = R.drawable.ic_check, enabled = complete)
+    }) {
+        GoldSegments(RuleKind.entries.map { it to it.label }, rule.kind, { rule = rule.copy(kind = it) })
+        Text(rule.kind.hint, style = Type.Small, color = LocalPalette.current.sand)
+        GoldField(rule.pattern, { rule = rule.copy(pattern = it) }, if (rule.kind == RuleKind.REGEX) "Pattern to match" else "Written as", placeholder = if (rule.kind == RuleKind.REGEX) "(\\d+)\\s?km/h" else "Saoirse")
+        GoldField(
+            rule.replacement, { rule = rule.copy(replacement = it) }, "Say it like", placeholder = when (rule.kind) { RuleKind.REGEX -> "\$1 kilometres an hour"; RuleKind.ACRONYM -> "Leave empty to spell it out"; else -> "Seer-sha" },
+            trailing = {
+                val voice = model.router.find(settings.narratorId)
+                GoldIconButton(R.drawable.ic_play, "Hear it", { voice?.let { model.auditions.toggle(it, settings.prosody, rule.replacement.ifBlank { rule.pattern.toList().joinToString(" ") }) } }, size = 38.dp, enabled = voice != null && rule.kind != RuleKind.REGEX && rule.pattern.isNotBlank())
+            },
+        )
+        problem?.let { Text(it, color = Sunset.Alarm, style = Type.Small) }
+        if (documentId != null) GoldSegments(listOf(RuleScope.GLOBAL to "Everywhere", RuleScope.DOCUMENT to "Only this document"), rule.scope, { rule = rule.copy(scope = it) }, Modifier.padding(top = 4.dp))
+    }
 }

@@ -1,13 +1,51 @@
 package ai.sourcereader.app
 
+import ai.sourcereader.app.ui.AppViewModel
+import ai.sourcereader.app.ui.SourceReaderScreen
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import ai.sourcereader.app.ui.SourceReaderApp
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.core.content.IntentCompat
 
 class MainActivity : ComponentActivity() {
+    private val model: AppViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0))
         super.onCreate(savedInstanceState)
-        setContent { SourceReaderApp() }
+        setContent { SourceReaderScreen(model) }
+        if (savedInstanceState == null) receive(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        receive(intent)
+    }
+
+    /** Accepts text, links and files shared from other apps. */
+    private fun receive(intent: Intent) {
+        if (intent.getBooleanExtra(EXTRA_OPEN_READER, false)) return model.showReader()
+        when (intent.action) {
+            Intent.ACTION_VIEW -> intent.data?.let { model.importFile(it) }
+            Intent.ACTION_SEND -> {
+                val stream = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+                val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()
+                when {
+                    stream != null -> model.importFile(stream)
+                    text.isNullOrBlank() -> Unit
+                    text.matches(Regex("https?://\\S+")) -> model.importLink(text)
+                    else -> model.compose(intent.getStringExtra(Intent.EXTRA_SUBJECT).orEmpty(), text, play = false)
+                }
+            }
+        }
+    }
+
+    companion object {
+        const val EXTRA_OPEN_READER = "open_reader"
     }
 }
