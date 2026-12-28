@@ -67,7 +67,7 @@ class AppGraph(private val context: Context) {
                 settings.update { it.copy(seededWelcome = true) }
             }
             // Version 1.1 stored MUI and ZAY as designed voices; they are now a built-in pack.
-            val old = mapOf("signature:mui" to SignatureVoices.MUI, "signature:zay" to SignatureVoices.ZAY)
+            val old = mapOf("signature:mui" to SignatureVoices.MUI, "signature:zay" to SignatureVoices.KAY)
             if (settings.settings.value.designedVoices.any { it.id in old }) {
                 settings.update { it.copy(designedVoices = it.designedVoices.filterNot { voice -> voice.id in old }, narratorId = old[it.narratorId] ?: it.narratorId) }
             }

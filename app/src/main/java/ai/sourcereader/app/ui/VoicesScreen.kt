@@ -112,7 +112,7 @@ private fun Catalogue(model: AppViewModel, padding: PaddingValues, onEdit: (Voic
     val others = shown.filter { it.id !in SignatureVoices.ids }
 
     LazyVerticalGrid(GridCells.Adaptive(330.dp), Modifier.fillMaxSize(), contentPadding = padding, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item(span = { GridItemSpan(maxLineSpan) }) { GlassCard(Modifier.fillMaxWidth(), padding = 14.dp) { SectionTitle("Signature narrators", detail = "MUI and ZAY are cloned on this device and work offline.") } }
+        item(span = { GridItemSpan(maxLineSpan) }) { GlassCard(Modifier.fillMaxWidth(), padding = 14.dp) { SectionTitle("Signature narrators", detail = "MUI and KAY are cloned on this device and work offline.") } }
         items(signature, key = { it.id }) { voice ->
             VoiceCard(voice, voice.id == settings.narratorId, voice.id in settings.favoriteVoices, audition, null, null, model, onEdit)
         }

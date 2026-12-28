@@ -89,7 +89,7 @@ app/src/main/java/ai/sourcereader/app/
   playback/          Renderer, timeline, player, media service, export, auditions
   data/              Library, settings, audio cache, HTTP
   ui/                Rose-gold tokens, wallpaper, lock screen, components, screens
-app/src/main/assets/voices/      Reference recordings for MUI and ZAY
+app/src/main/assets/voices/      Reference recordings for MUI and KAY
 app/src/main/assets/auditions/   A recorded sample of every catalogue voice
 assets/reference/                The icon, lock screen and home page references
 assets/source-ai-reader-icon.png The emblem
@@ -154,9 +154,9 @@ The optional language model receives numbered blocks and returns numbers. It has
 
 When a voice fails, the router tries one matching offline voice from each module, preferring the same language and register. A server that fails twice rests for 45 seconds. The reader sees which voice stood in and why.
 
-### MUI and ZAY
+### MUI and KAY
 
-`SignatureVoices` defines the two built-in narrators. Their reference recordings were designed from a written description with Qwen3-TTS VoiceDesign, in separate runs, and are not recordings of real people. Pocket TTS, bundled in the APK, clones each one on the device. `NeuralVoiceProvider` caps the length of each generation, retries with another seed when the result is implausibly short or long, and applies speed afterwards. If cloning fails, the router falls back to another offline voice. `AutoCast.duet` casts a whole document with only these two.
+`SignatureVoices` defines the two built-in narrators. Both reference recordings were supplied by their creator. Pocket TTS, bundled in the APK, clones each one on the device. `SignatureVoices.prepare` removes quotation marks and spells out numbers, and `pieces` breaks long sentences into shorter clauses. `NeuralVoiceProvider` caps the length of each generation, retries with another seed when a take is silent, too short, too long or has a long gap, shortens long internal pauses, and applies speed afterwards. If cloning fails, the router falls back to another offline voice. `AutoCast.duet` casts a whole document with only these two.
 
 ### Aligner
 

@@ -265,7 +265,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun duet(documentId: String, narratorId: String) {
         val detected = player.open.value?.takeIf { it.id == documentId }?.attribution?.characters ?: return
         update(documentId) { it.copy(narratorId = narratorId, characters = AutoCast.duet(detected, narratorId), multiVoice = true) }
-        say("MUI and ZAY now read this together.")
+        say("MUI and KAY now read this together.")
     }
 
     fun setSpeaker(documentId: String, sentenceIds: List<String>, character: String?) = update(documentId) { record ->

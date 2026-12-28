@@ -97,7 +97,7 @@ object VoicePacks {
     )
 
     val signature = VoicePack(
-        SignatureVoices.PACK, "MUI and ZAY", "Two cloned signature narrators, built in", ModelFamily.POCKET, "sherpa-onnx-pocket-tts-int8-2026-01-26",
+        SignatureVoices.PACK, "MUI and KAY", "Two cloned signature narrators, built in", ModelFamily.POCKET, "sherpa-onnx-pocket-tts-int8-2026-01-26",
         "f4da7c7bd465f7b91e89191487fe90504396a51d6f0bcf94d0787633e2657293", 94, SignatureVoices.voices, "CC BY 4.0", bundled = true,
     )
 

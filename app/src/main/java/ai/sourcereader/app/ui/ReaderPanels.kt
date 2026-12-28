@@ -106,7 +106,7 @@ private fun CastPanel(model: AppViewModel, document: OpenDocument, record: Docum
                 ToggleRow("Read footnotes aloud", "Each is read after its paragraph.", record.readFootnotes ?: settings.readFootnotes) { on -> model.update(record.id) { it.copy(readFootnotes = on) } }
                 FlowRow(Modifier.padding(vertical = 8.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
                     GoldButton("Assign voices for me", { model.recast(record.id) }, icon = R.drawable.ic_sparkle, compact = true, enabled = characters.isNotEmpty())
-                    GoldButton("MUI and ZAY duet", { model.duet(record.id, if (narrator == SignatureVoices.MUI) SignatureVoices.ZAY else SignatureVoices.MUI) }, icon = R.drawable.ic_cast, finish = Finish.BURNISHED, compact = true)
+                    GoldButton("MUI and KAY duet", { model.duet(record.id, if (narrator == SignatureVoices.MUI) SignatureVoices.KAY else SignatureVoices.MUI) }, icon = R.drawable.ic_cast, finish = Finish.BURNISHED, compact = true)
                 }
             }
         }

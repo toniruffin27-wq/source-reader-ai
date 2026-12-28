@@ -40,7 +40,7 @@ class InterfaceTest {
         compose.onNodeWithContentDescription("Password").performTextInput("0110")
         compose.onNodeWithText("UNLOCK").performClick()
         compose.waitUntil(20_000) { graph.library.records.value.isNotEmpty() }
-        compose.waitUntil(20_000) { graph.router.catalog.value.any { it.name == "MUI" } && graph.router.catalog.value.any { it.name == "ZAY" } }
+        compose.waitUntil(20_000) { graph.router.catalog.value.any { it.name == "MUI" } && graph.router.catalog.value.any { it.name == "KAY" } }
     }
 
     private fun picture(name: String) {
@@ -108,7 +108,7 @@ class InterfaceTest {
         picture("library")
         tap("Voices")
         compose.onNodeWithText("MUI").assertExists()
-        compose.onNodeWithText("ZAY").assertExists()
+        compose.onNodeWithText("KAY").assertExists()
         compose.onNodeWithText("Voice design").assertExists()
         picture("voices")
         compose.onNodeWithText("Voice design").performClick()
