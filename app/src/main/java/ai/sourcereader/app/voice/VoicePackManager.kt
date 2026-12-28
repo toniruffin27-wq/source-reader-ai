@@ -41,6 +41,21 @@ class VoicePackManager(private val context: Context) {
 
     fun isInstalled(pack: VoicePack) = directory(pack).isDirectory
 
+    /**
+     * The speech runtime ends the whole process when a model file is short or missing, so every pack
+     * is checked against the sizes recorded at install before it is loaded.
+     */
+    fun verify(pack: VoicePack): Boolean {
+        val folder = directory(pack)
+        val listed = runCatching { File(folder, MANIFEST).readLines() }.getOrNull()?.filter(String::isNotBlank).orEmpty()
+        val intact = listed.isNotEmpty() && listed.all { line -> File(folder, line.substringAfter(' ')).length() == line.substringBefore(' ').toLongOrNull() }
+        if (!intact) {
+            folder.deleteRecursively()
+            set(pack, PackState.Available)
+        }
+        return intact
+    }
+
     suspend fun install(pack: VoicePack) = withContext(Dispatchers.IO) {
         lock.withLock {
             if (isInstalled(pack)) return@withLock
@@ -52,6 +67,7 @@ class VoicePackManager(private val context: Context) {
                 val source = if (pack.bundled) context.assets.open("voicepacks/${pack.id}.tar.bz2") else Http.open(pack.url).stream
                 source.use { unpack(it, partial, pack, total) }
                 check(partial.walk().any { it.extension == "onnx" }) { "The voice pack is incomplete." }
+                File(partial, MANIFEST).writeText(partial.walk().filter(File::isFile).joinToString("\n") { "${it.length()} ${it.relativeTo(partial).path}" })
                 check(partial.renameTo(directory(pack))) { "Could not save the voice pack." }
                 set(pack, PackState.Installed)
             } catch (failure: Exception) {
@@ -120,5 +136,6 @@ class VoicePackManager(private val context: Context) {
 
     private companion object {
         const val PARTIAL = ".partial"
+        const val MANIFEST = "manifest.txt"
     }
 }

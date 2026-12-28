@@ -15,9 +15,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -84,7 +85,8 @@ private fun Cleaning(model: AppViewModel, settings: ReaderSettings) {
 @Composable
 private fun Storage(model: AppViewModel, settings: ReaderSettings) {
     var refresh by remember { mutableIntStateOf(0) }
-    val used by produceState(0L, refresh) { value = withContext(Dispatchers.IO) { model.cache.sizeBytes() } }
+    var used by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(refresh) { used = withContext(Dispatchers.IO) { model.cache.sizeBytes() } }
     SectionTitle("Saved audio", detail = "Sentences you have heard are kept so they play again instantly and offline.")
     Text("${used / 1_000_000} MB used, about ${clock(used / 48)} of speech", Modifier.padding(vertical = 8.dp))
     LabelledSlider("Space to use", settings.cacheLimitMb.toFloat(), if (settings.cacheLimitMb >= 1024) "%.1f GB".format(settings.cacheLimitMb / 1024f) else "${settings.cacheLimitMb} MB", 256f..8192f, { value -> model.updateSettings { it.copy(cacheLimitMb = Math.round(value / 256) * 256) } })

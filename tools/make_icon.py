@@ -170,7 +170,7 @@ SHIFT = (108 - 80) / 2
 (RES / "drawable/ic_launcher_background.xml").write_text(vector([("M0,0L108,0L108,108L0,108Z", (4, 0, 104, 108), PLATE)], 108, 108))
 mono = [(d, None, "#FFFFFF") for d, g, c in motif() if g is not None]
 (RES / "drawable/ic_launcher_monochrome.xml").write_text(vector(scaled(mono, SCALE, SHIFT, SHIFT), 108, 108))
-(RES / "mipmap-anydpi-v26").mkdir(exist_ok=True)
-(RES / "mipmap-anydpi-v26/ic_launcher.xml").write_text(
+(RES / "mipmap-anydpi").mkdir(exist_ok=True)
+(RES / "mipmap-anydpi/ic_launcher.xml").write_text(
     '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n    <background android:drawable="@drawable/ic_launcher_background"/>\n'
     '    <foreground android:drawable="@drawable/ic_launcher_foreground"/>\n    <monochrome android:drawable="@drawable/ic_launcher_monochrome"/>\n</adaptive-icon>\n')

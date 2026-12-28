@@ -1,6 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { boundedInt, cleanText, createServer, normalizeQuery, parseArxiv, rebuildAbstract } from "../index.mjs";
+import http from "node:http";
+import { boundedInt, createServer, normalizeVoices, upstreamRequest } from "../index.mjs";
+
+const listen = (server) => new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(`http://127.0.0.1:${server.address().port}`)));
+
+function withEnv(t, values) {
+  const previous = Object.fromEntries(Object.keys(values).map((key) => [key, process.env[key]]));
+  Object.assign(process.env, values);
+  t.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+}
 
 test("boundedInt applies safe bounds and fallback", () => {
   assert.equal(boundedInt("9", 4, 1, 10), 9);
@@ -8,50 +22,58 @@ test("boundedInt applies safe bounds and fallback", () => {
   assert.equal(boundedInt("NaN", 4, 1, 10), 4);
 });
 
-test("normalizeQuery rejects blank, short, and oversized input", () => {
-  assert.throws(() => normalizeQuery("  "), /two characters/);
-  assert.throws(() => normalizeQuery("a"), /two characters/);
-  assert.throws(() => normalizeQuery("x".repeat(301)), /300 characters/);
-  assert.equal(normalizeQuery("  source   reader "), "source reader");
+test("normalizeVoices accepts every common catalogue shape", () => {
+  const expected = [{ voice_id: "ada", name: "ada", labels: {} }];
+  assert.deepEqual(normalizeVoices(["ada"]), expected);
+  assert.deepEqual(normalizeVoices({ voices: [{ id: "ada" }] }), expected);
+  assert.deepEqual(normalizeVoices({ data: [{ voice_id: "ada" }] }), expected);
+  assert.deepEqual(normalizeVoices(null), []);
 });
 
-test("rebuildAbstract restores ordered OpenAlex tokens", () => {
-  assert.equal(rebuildAbstract({ reader: [0], "friendly": [1], app: [2] }), "reader friendly app");
-  assert.equal(rebuildAbstract(null), "");
+test("upstreamRequest speaks both dialects", () => {
+  const request = { text: "Hi", voiceId: "ada", modelId: "tts", speed: 1.2 };
+  assert.deepEqual(upstreamRequest("speech", request), { model: "tts", input: "Hi", voice: "ada", response_format: "wav", speed: 1.2 });
+  assert.equal(upstreamRequest("aligned", request).voice_id, "ada");
 });
 
-test("cleanText removes markup and normalizes whitespace", () => {
-  assert.equal(cleanText("<p>Read &amp; learn</p>"), "Read & learn");
-});
-
-test("parseArxiv normalizes paper metadata", () => {
-  const xml = `<feed><entry><id>https://arxiv.org/abs/1234</id><title> Reader   systems </title>
-    <author><name>Example Author</name></author><published>2026-01-03T00:00:00Z</published>
-    <summary>A useful &amp; tested system.</summary><link rel="alternate" href="https://arxiv.org/abs/1234"/></entry></feed>`;
-  const [paper] = parseArxiv(xml);
-  assert.equal(paper.title, "Reader systems");
-  assert.equal(paper.authors, "Example Author");
-  assert.equal(paper.published, "2026");
-  assert.equal(paper.abstract, "A useful & tested system.");
-  assert.equal(paper.source, "arXiv");
-});
-
-test("API requires a bearer token before provider routes", async (t) => {
-  const previous = process.env.READER_API_TOKEN;
-  process.env.READER_API_TOKEN = "test-reader-token";
+test("API requires a bearer token before any voice route", async (t) => {
+  withEnv(t, { READER_API_TOKEN: "test-reader-token" });
   const server = createServer();
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  t.after(async () => {
-    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
-    if (previous === undefined) delete process.env.READER_API_TOKEN;
-    else process.env.READER_API_TOKEN = previous;
-  });
-  const address = server.address();
-  const base = `http://127.0.0.1:${address.port}`;
+  const base = await listen(server);
+  t.after(() => server.close());
   assert.equal((await fetch(`${base}/api/voices`)).status, 401);
-  const health = await fetch(`${base}/health`);
-  assert.equal(health.status, 200);
-  assert.deepEqual(await health.json(), { ok: true });
-  const unknown = await fetch(`${base}/unknown`, { headers: { authorization: "Bearer test-reader-token" } });
-  assert.equal(unknown.status, 404);
+  assert.deepEqual(await (await fetch(`${base}/health`)).json(), { ok: true });
+  assert.equal((await fetch(`${base}/unknown`, { headers: { authorization: "Bearer test-reader-token" } })).status, 404);
+});
+
+test("speech is proxied with its real content type and upstream errors become 502", async (t) => {
+  const seen = [];
+  const upstream = http.createServer(async (request, response) => {
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    if (request.url === "/voices") return response.end(JSON.stringify({ voices: ["ada"] }));
+    const body = JSON.parse(Buffer.concat(chunks).toString());
+    seen.push({ body, authorization: request.headers.authorization });
+    if (body.input === "fail") return response.writeHead(401).end();
+    response.writeHead(200, { "content-type": "audio/wav" }).end("RIFFdata");
+  });
+  const upstreamBase = await listen(upstream);
+  t.after(() => upstream.close());
+  withEnv(t, { OPEN_TTS_ENDPOINT: `${upstreamBase}/speech`, OPEN_TTS_VOICES_ENDPOINT: `${upstreamBase}/voices`, OPEN_TTS_API_KEY: "upstream-secret", OPEN_TTS_DIALECT: "speech" });
+  const server = createServer();
+  const base = await listen(server);
+  t.after(() => server.close());
+  const speak = (body) => fetch(`${base}/api/tts`, { method: "POST", body: JSON.stringify(body) });
+
+  assert.equal((await (await fetch(`${base}/api/voices`)).json()).voices[0].voice_id, "ada");
+  const spoken = await (await speak({ text: "Hello", voiceId: "ada", speed: 9 })).json();
+  assert.equal(Buffer.from(spoken.audio_base64, "base64").toString(), "RIFFdata");
+  assert.equal(spoken.content_type, "audio/wav");
+  assert.equal(seen[0].body.speed, 2);
+  assert.equal(seen[0].authorization, "Bearer upstream-secret");
+  const failed = await speak({ text: "fail", voiceId: "ada" });
+  assert.equal(failed.status, 502);
+  assert.ok(!(await failed.text()).includes("upstream-secret"));
+  assert.equal((await speak({ text: "Hello", voiceId: "../etc" })).status, 400);
+  assert.equal((await speak({ text: "x".repeat(20_000), voiceId: "ada" })).status, 413);
 });

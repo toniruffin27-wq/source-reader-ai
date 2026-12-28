@@ -204,7 +204,7 @@ private fun styleFor(block: Block, settings: ReaderSettings, palette: Palette): 
         fontSize = settings.fontSize.sp, lineHeight = settings.lineHeight.em, color = palette.ivory, lineBreak = LineBreak.Paragraph, hyphens = Hyphens.None,
     )
     return when (block.kind) {
-        BlockKind.TITLE -> base.copy(fontSize = (settings.fontSize * 1.75f).sp, lineHeight = 1.22.em, fontWeight = FontWeight.Bold, brush = Metal.Lettering)
+        BlockKind.TITLE -> base.copy(fontSize = (settings.fontSize * 1.75f).sp, lineHeight = 1.22.em, fontWeight = FontWeight.SemiBold, brush = Metal.Lettering)
         BlockKind.HEADING -> base.copy(fontSize = (settings.fontSize * (if (block.level <= 2) 1.34f else 1.14f)).sp, lineHeight = 1.3.em, fontWeight = FontWeight.SemiBold, color = Sunset.Champagne)
         BlockKind.QUOTE -> base.copy(fontStyle = FontStyle.Italic)
         BlockKind.FOOTNOTE -> base.copy(fontSize = (settings.fontSize * 0.8f).sp, color = palette.sand)

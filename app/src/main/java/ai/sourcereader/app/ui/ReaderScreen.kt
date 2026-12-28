@@ -10,8 +10,8 @@ import ai.sourcereader.app.model.Role
 import ai.sourcereader.app.playback.OpenDocument
 import ai.sourcereader.app.playback.PlayerState
 import ai.sourcereader.app.playback.SleepTimer
-import android.app.Activity
 import android.view.WindowManager
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
@@ -65,7 +65,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -106,7 +105,7 @@ fun ReaderScreen(model: AppViewModel, breadth: Breadth) {
     val selection = remember(state.documentId) { mutableStateOf<TextRange?>(null) }
     var following by remember(state.documentId) { mutableStateOf(true) }
 
-    val activity = LocalContext.current as? Activity
+    val activity = LocalActivity.current
     DisposableEffect(state.playing, settings.keepScreenOn) {
         if (state.playing && settings.keepScreenOn) activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         onDispose { activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
@@ -134,7 +133,7 @@ fun ReaderScreen(model: AppViewModel, breadth: Breadth) {
                     }
                 }
             }
-            if (breadth == Breadth.WIDE) AnimatedVisibility(panel != null && document != null) {
+            if (breadth == Breadth.WIDE) AnimatedVisibility(panel != null) {
                 Column(
                     Modifier.padding(end = 18.dp, bottom = 10.dp).width(364.dp).fillMaxHeight().background(Color(0x8C12081B), RoundedCornerShape(26.dp)).border(1.dp, LocalPalette.current.hairline, RoundedCornerShape(26.dp)).padding(18.dp),
                 ) { document?.let { PanelContent(model, it, panel ?: ReaderPanel.CONTENTS) { start, end, name -> dialog = ReaderDialog.Export(TextRange(start, end), name) } } }

@@ -30,7 +30,11 @@ class NeuralVoiceProvider(private val packs: VoicePackManager) : VoiceProvider {
     override suspend fun synthesize(request: SpeechRequest): SpeechResult = withContext(Dispatchers.Default) {
         lock.withLock {
             val pack = VoicePacks.find(request.voice.packId) ?: throw VoiceUnavailable("Unknown voice pack.")
-            if (pack.bundled && !packs.isInstalled(pack)) packs.install(pack)
+            if (pack.id !in engines && packs.isInstalled(pack)) packs.verify(pack)
+            if (!packs.isInstalled(pack)) {
+                if (!pack.bundled) throw VoiceUnavailable("${pack.title} is not installed.")
+                packs.install(pack)
+            }
             val speaker = request.voice.id.substringAfterLast('/').toInt()
             val engine = engine(pack)
             val audio = engine.generate(request.text, speaker, request.rate.coerceIn(0.5f, 2f))

@@ -37,7 +37,8 @@ class EndpointVoiceProvider(
         val path = if (endpoint.protocol == EndpointProtocol.SPEECH_API) "/v1/audio/voices" else "/api/voices"
         val response = Http.json("$root$path", token = endpoint.token)
         val list = (response as? JsonObject)?.let { it["voices"] ?: it["data"] } as? JsonArray ?: response as? JsonArray ?: JsonArray(emptyList())
-        list.mapNotNull(::profile).ifEmpty { throw VoiceUnavailable("${endpoint.name} lists no voices.") }
+        val presets = ((response as? JsonObject)?.get("presets") as? JsonArray).orEmpty().mapNotNull(::profile).map { it.copy(id = it.id.replaceFirst("$id/", "$id/$PRESET"), timbre = it.timbre.ifBlank { "Preset" }) }
+        (presets + list.mapNotNull(::profile)).ifEmpty { throw VoiceUnavailable("${endpoint.name} lists no voices.") }
     }
 
     private fun profile(item: JsonElement): VoiceProfile? {
@@ -77,7 +78,7 @@ class EndpointVoiceProvider(
         } else {
             val body = buildJsonObject {
                 put("text", request.text)
-                put("voiceId", voice)
+                if (voice.startsWith(PRESET)) put("presetId", voice.removePrefix(PRESET)) else put("voiceId", voice)
                 put("speed", request.rate)
             }
             val response = Http.json("$root/api/tts", body.toString(), endpoint.token) as? JsonObject ?: throw VoiceUnavailable("${endpoint.name} sent an unreadable reply.")
@@ -98,5 +99,6 @@ class EndpointVoiceProvider(
 
     companion object {
         const val PREFIX = "endpoint-"
+        private const val PRESET = "preset:"
     }
 }

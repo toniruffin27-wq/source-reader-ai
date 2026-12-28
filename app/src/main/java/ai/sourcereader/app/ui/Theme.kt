@@ -24,12 +24,10 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -68,16 +66,14 @@ private val contrast = Palette(Color.White, Color(0xFFF1E4CF), Color(0xF2140A1A)
 val LocalPalette = staticCompositionLocalOf { standard }
 val LocalReduceMotion = staticCompositionLocalOf { false }
 
-@OptIn(ExperimentalTextApi::class)
-private fun variable(resource: Int, vararg weights: Int, style: FontStyle = FontStyle.Normal) = weights.map { weight ->
-    Font(resource, FontWeight(weight), style, variationSettings = FontVariation.Settings(FontVariation.weight(weight)))
-}
-
+/** Fixed weights rather than variable fonts, which older Android versions render at the wrong weight. */
 object Type {
-    val Gothic = FontFamily(variable(R.font.grenze_gotisch, 500, 600, 700))
-    val Grotesk = FontFamily(variable(R.font.hanken_grotesk, 400, 500, 600, 700))
-    val Literata = FontFamily(variable(R.font.literata, 400, 500, 600, 700) + variable(R.font.literata_italic, 400, 600, style = FontStyle.Italic))
-    val Hyperlegible = FontFamily(variable(R.font.atkinson_hyperlegible, 400, 500, 600, 700))
+    val Gothic = FontFamily(Font(R.font.grenze_gotisch_600, FontWeight.SemiBold))
+    val Grotesk = FontFamily(
+        Font(R.font.hanken_grotesk_400, FontWeight.Normal), Font(R.font.hanken_grotesk_500, FontWeight.Medium), Font(R.font.hanken_grotesk_600, FontWeight.SemiBold), Font(R.font.hanken_grotesk_700, FontWeight.Bold),
+    )
+    val Literata = FontFamily(Font(R.font.literata_400, FontWeight.Normal), Font(R.font.literata_600, FontWeight.SemiBold), Font(R.font.literata_italic_400, FontWeight.Normal, FontStyle.Italic))
+    val Hyperlegible = FontFamily(Font(R.font.atkinson_hyperlegible_400, FontWeight.Normal), Font(R.font.atkinson_hyperlegible_600, FontWeight.SemiBold))
     val Dyslexic = FontFamily(Font(R.font.opendyslexic, FontWeight.Normal), Font(R.font.opendyslexic_bold, FontWeight.Bold))
 
     val Title = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.SemiBold, fontSize = 40.sp, lineHeight = 44.sp)
