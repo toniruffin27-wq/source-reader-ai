@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Private-network voice servers rarely have certificates and cannot be listed here by address range.
+     Http.requireAllowed() limits plain HTTP to loopback, LAN and VPN addresses on every request and redirect. -->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration" />
+</network-security-config>

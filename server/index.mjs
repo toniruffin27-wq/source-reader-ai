@@ -7,10 +7,8 @@ const config = Object.freeze({
   host: process.env.HOST || "127.0.0.1",
   port: boundedInt(process.env.PORT, 8787, 1, 65535),
   maxTtsChars: boundedInt(process.env.MAX_TTS_CHARS_PER_REQUEST, 4000, 100, 10000),
-  ttsPerMinute: boundedInt(process.env.TTS_REQUESTS_PER_MINUTE, 8, 1, 120),
+  ttsPerMinute: boundedInt(process.env.TTS_REQUESTS_PER_MINUTE, 60, 1, 600),
   ttsCharsPerDay: boundedInt(process.env.TTS_CHARACTERS_PER_DAY, 0, 0, 1000000000),
-  searchPerMinute: boundedInt(process.env.SEARCH_REQUESTS_PER_MINUTE, 30, 1, 600),
-  maxSearchResults: boundedInt(process.env.MAX_SEARCH_RESULTS, 8, 1, 20),
   maxTextBytes: boundedInt(process.env.MAX_TEXT_BYTES, 65536, 1024, 1048576),
 });
 
@@ -23,25 +21,23 @@ function loadVoicePresets() {
   return entries.map((entry) => {
     const id = String(entry.id || "");
     const voiceId = String(entry.voiceId || "");
-    if (!/^[a-z0-9][a-z0-9_-]{1,39}$/i.test(id) || !/^[\w-]{2,80}$/.test(voiceId) || ids.has(id)) {
+    if (!/^[a-z0-9][a-z0-9_-]{1,39}$/i.test(id) || !/^[\w.+-]{1,80}$/.test(voiceId) || ids.has(id)) {
       throw new Error("Each voice preset needs a unique id and valid voiceId.");
     }
     ids.add(id);
-    const bounded = (value, fallback) => Number.isFinite(value) && value >= 0 && value <= 1 ? value : fallback;
     return {
       id,
       name: String(entry.name || "Voice preset").slice(0, 80),
       voiceId,
-      modelId: String(entry.modelId || process.env.OPEN_TTS_MODEL_ID || "open-neural-tts").slice(0, 80),
+      modelId: String(entry.modelId || process.env.OPEN_TTS_MODEL_ID || "tts").slice(0, 80),
       language: String(entry.language || "").slice(0, 32),
-      stability: bounded(entry.stability, 0.45),
-      similarityBoost: bounded(entry.similarityBoost, 0.8),
-      style: bounded(entry.style, 0.25),
+      settings: entry.settings && typeof entry.settings === "object" && !Array.isArray(entry.settings) ? entry.settings : undefined,
     };
   });
 }
 
 const voicePresets = loadVoicePresets();
+/** Fixed one-minute windows per client; expired entries are dropped so the map cannot grow without bound. */
 const rateBuckets = new Map();
 const dailySpeech = new Map();
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
@@ -51,39 +47,9 @@ export function boundedInt(value, fallback, min, max) {
   return Number.isInteger(parsed) && parsed >= min && parsed <= max ? parsed : fallback;
 }
 
-export function cleanText(value) {
-  return String(value ?? "")
-    .replace(/<[^>]*>/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-export function rebuildAbstract(index) {
-  if (!index || typeof index !== "object") return "";
-  const words = [];
-  for (const [word, offsets] of Object.entries(index)) {
-    if (!Array.isArray(offsets)) continue;
-    for (const offset of offsets) {
-      if (Number.isInteger(offset) && offset >= 0) words[offset] = word;
-    }
-  }
-  return words.filter(Boolean).join(" ");
-}
-
-export function normalizeQuery(value) {
-  const query = String(value ?? "").replace(/\s+/g, " ").trim();
-  if (query.length < 2) throw Object.assign(new Error("Enter at least two characters to search."), { status: 400 });
-  if (query.length > 300) throw Object.assign(new Error("Search queries must be 300 characters or fewer."), { status: 400 });
-  return query;
-}
-
 function consumeLimit(key, limit) {
   const now = Date.now();
+  if (rateBuckets.size > 1000) for (const [name, value] of rateBuckets) if (now - value.started >= 60_000) rateBuckets.delete(name);
   const bucket = rateBuckets.get(key);
   if (!bucket || now - bucket.started >= 60_000) {
     rateBuckets.set(key, { started: now, count: 1 });
@@ -154,173 +120,77 @@ async function providerJson(url, options = {}) {
   return response.json();
 }
 
-function authorList(authors) {
-  return (authors || []).map((author) =>
-    typeof author === "string" ? author : author.name || [author.given, author.family].filter(Boolean).join(" "),
-  ).filter(Boolean).join(", ");
+function openHeaders() {
+  return process.env.OPEN_TTS_API_KEY ? { authorization: `Bearer ${process.env.OPEN_TTS_API_KEY}` } : {};
 }
 
-function normalizeWork(item, source) {
-  return {
-    title: cleanText(Array.isArray(item.title) ? item.title[0] : item.title),
-    authors: authorList(item.author || item.authorships?.map((row) => row.author) || item.authors),
-    published: String(item.published || item.year || item.publication_year || item.created?.["date-parts"]?.[0]?.[0] || ""),
-    abstract: cleanText(item.abstract || item.abstractText || rebuildAbstract(item.abstract_inverted_index)),
-    url: item.url || item.URL || item.doi || item.open_access?.oa_url || "",
-    doi: item.DOI || item.externalIds?.DOI || "",
-    source,
-  };
+function notConfigured() {
+  return Object.assign(new Error("No open voice endpoint is configured on this server."), { status: 503 });
 }
 
-async function crossrefSearch(query, limit) {
-  const url = new URL("https://api.crossref.org/works");
-  url.searchParams.set("query.bibliographic", query);
-  url.searchParams.set("rows", String(limit));
-  const data = await providerJson(url, { headers: { "user-agent": "SourceReaderAI/0.1" } });
-  return (data.message?.items || []).map((item) => normalizeWork(item, "Crossref"));
-}
-
-async function openAlexSearch(query, limit) {
-  const url = new URL("https://api.openalex.org/works");
-  url.searchParams.set("search", query);
-  url.searchParams.set("per-page", String(limit));
-  const data = await providerJson(url);
-  return (data.results || []).map((item) => normalizeWork({
-    title: item.title,
-    authorships: item.authorships,
-    publication_year: item.publication_year,
-    abstract_inverted_index: item.abstract_inverted_index,
-    url: item.primary_location?.landing_page_url || item.doi,
-    doi: item.doi,
-  }, "OpenAlex"));
-}
-
-async function semanticScholarSearch(query, limit) {
-  const url = new URL("https://api.semanticscholar.org/graph/v1/paper/search");
-  url.searchParams.set("query", query);
-  url.searchParams.set("limit", String(limit));
-  url.searchParams.set("fields", "title,authors,year,abstract,url,externalIds");
-  const headers = process.env.SEMANTIC_SCHOLAR_API_KEY
-    ? { "x-api-key": process.env.SEMANTIC_SCHOLAR_API_KEY }
-    : {};
-  const data = await providerJson(url, { headers });
-  return (data.data || []).map((item) => normalizeWork(item, "Semantic Scholar"));
-}
-
-export function parseArxiv(xml) {
-  const entries = xml.match(/<entry\b[\s\S]*?<\/entry>/gi) || [];
-  return entries.map((entry) => {
-    const tag = (name) => cleanText(entry.match(new RegExp(`<${name}\\b[^>]*>([\\s\\S]*?)<\\/${name}>`, "i"))?.[1]);
-    const link = entry.match(/<link\b[^>]*\brel=["']alternate["'][^>]*\bhref=["']([^"']+)/i)?.[1]
-      || entry.match(/<id>([^<]+)/i)?.[1] || "";
-    return {
-      title: tag("title"),
-      authors: (entry.match(/<author\b[\s\S]*?<\/author>/gi) || [])
-        .map((author) => cleanText(author.match(/<name>([\s\S]*?)<\/name>/i)?.[1])).filter(Boolean).join(", "),
-      published: tag("published").slice(0, 4),
-      abstract: tag("summary"),
-      url: link,
-      doi: "",
-      source: "arXiv",
-    };
-  });
-}
-
-async function arxivSearch(query, limit) {
-  const url = new URL("https://export.arxiv.org/api/query");
-  url.searchParams.set("search_query", `all:${query}`);
-  url.searchParams.set("start", "0");
-  url.searchParams.set("max_results", String(limit));
-  const response = await fetch(url, { signal: AbortSignal.timeout(12_000) });
-  if (!response.ok) throw new Error(`arXiv returned HTTP ${response.status}.`);
-  return parseArxiv(await response.text());
-}
-
-async function searchAll(query, limit) {
-  const providers = [
-    ["Crossref", () => crossrefSearch(query, limit)],
-    ["OpenAlex", () => openAlexSearch(query, limit)],
-    ["Semantic Scholar", () => semanticScholarSearch(query, limit)],
-    ["arXiv", () => arxivSearch(query, limit)],
-  ];
-  const settled = await Promise.allSettled(providers.map(([, search]) => search()));
-  const results = [];
-  const warnings = [];
-  settled.forEach((result, index) => {
-    if (result.status === "fulfilled") results.push(...result.value);
-    else warnings.push(`${providers[index][0]}: ${result.reason?.message || "search unavailable"}`);
-  });
-  results.push({
-    title: "Open Google Scholar search results",
-    authors: "",
-    published: "",
-    abstract: "Google Scholar's public search page. Open it to browse search results.",
-    url: `https://scholar.google.com/scholar?q=${encodeURIComponent(query)}`,
-    doi: "",
-    source: "Google Scholar",
-  });
-  const unique = new Map();
-  for (const item of results) {
-    if (!item.title) continue;
-    const key = item.doi || item.url || `${item.title}|${item.source}`;
-    if (!unique.has(key)) unique.set(key, item);
-  }
-  return { results: [...unique.values()].slice(0, limit * providers.length + 1), warnings };
+/** Accepts the common catalogue shapes: ["name"], { voices: [...] } and { data: [...] }. */
+export function normalizeVoices(payload) {
+  const list = Array.isArray(payload) ? payload : payload?.voices || payload?.data || [];
+  return list.map((item) => {
+    if (typeof item === "string") return { voice_id: item, name: item, labels: {} };
+    const id = String(item.voice_id || item.id || item.name || "");
+    return { voice_id: id, name: String(item.name || id), labels: item.labels || {} };
+  }).filter((voice) => voice.voice_id);
 }
 
 async function listOpenVoices() {
   const endpoint = process.env.OPEN_TTS_VOICES_ENDPOINT;
-  if (!endpoint) throw Object.assign(new Error("Open voice endpoints are not configured on this server."), { status: 503 });
-  const headers = process.env.OPEN_TTS_API_KEY
-    ? { authorization: `Bearer ${process.env.OPEN_TTS_API_KEY}` }
-    : {};
-  return providerJson(endpoint, { headers });
+  if (!endpoint) {
+    if (voicePresets.length) return [];
+    throw notConfigured();
+  }
+  return normalizeVoices(await providerJson(endpoint, { headers: openHeaders() }));
 }
 
-async function synthesizeOpenEndpoint(body, maxChars) {
+/**
+ * Two upstream dialects. "speech" posts to /v1/audio/speech and receives an audio file, which is
+ * what most open neural servers offer. "aligned" exchanges JSON and may include character timings.
+ */
+export function upstreamRequest(dialect, { text, voiceId, modelId, speed, preset }) {
+  if (dialect === "speech") return { model: modelId, input: text, voice: voiceId, response_format: "wav", speed };
+  return {
+    text,
+    model_id: modelId,
+    voice_id: voiceId,
+    speed,
+    // Passed through untouched, because every engine names its own controls.
+    settings: preset?.settings,
+  };
+}
+
+async function synthesizeOpenEndpoint(body, text) {
   const endpoint = process.env.OPEN_TTS_ENDPOINT;
-  if (!endpoint) throw Object.assign(new Error("Open voice endpoints are not configured on this server."), { status: 503 });
-  const text = String(body.text || "").trim();
+  const dialect = process.env.OPEN_TTS_DIALECT === "aligned" ? "aligned" : "speech";
   const preset = body.presetId ? voicePresets.find((item) => item.id === body.presetId) : null;
   if (body.presetId && !preset) throw Object.assign(new Error("That voice preset is not configured on the server."), { status: 400 });
   const voiceId = String(preset?.voiceId || body.voiceId || process.env.OPEN_TTS_DEFAULT_VOICE_ID || "");
-  const modelId = String(preset?.modelId || process.env.OPEN_TTS_MODEL_ID || "open-neural-tts");
-  if (!text) throw Object.assign(new Error("Text is required."), { status: 400 });
-  if (text.length > maxChars) throw Object.assign(new Error(`Text exceeds the ${maxChars} character limit.`), { status: 413 });
-  if (!/^[\w-]{2,80}$/.test(voiceId)) throw Object.assign(new Error("A valid voiceId is required."), { status: 400 });
-  const headers = {
-    accept: "application/json",
-    "content-type": "application/json",
-  };
-  if (process.env.OPEN_TTS_API_KEY) headers.authorization = `Bearer ${process.env.OPEN_TTS_API_KEY}`;
+  if (!/^[\w.+-]{1,80}$/.test(voiceId)) throw Object.assign(new Error("A valid voiceId is required."), { status: 400 });
+  const speed = Number.isFinite(body.speed) ? Math.min(2, Math.max(0.5, body.speed)) : 1;
+  const modelId = String(preset?.modelId || process.env.OPEN_TTS_MODEL_ID || "tts");
   const response = await fetch(endpoint, {
     method: "POST",
-    signal: AbortSignal.timeout(45_000),
-    headers,
-    body: JSON.stringify({
-      text,
-      model_id: modelId,
-      voice_id: voiceId,
-      voice_profile_prompt: String(body.voiceProfilePrompt || "").slice(0, 500) || undefined,
-      voice_settings: preset ? {
-        stability: preset?.stability ?? 0.45,
-        similarity_boost: preset?.similarityBoost ?? 0.8,
-        style: preset?.style ?? 0.25,
-      } : undefined,
-    }),
+    signal: AbortSignal.timeout(60_000),
+    headers: { "content-type": "application/json", ...openHeaders() },
+    body: JSON.stringify(upstreamRequest(dialect, { text, voiceId, modelId, speed, preset })),
   });
-  if (!response.ok) {
-    const message = (await response.text()).slice(0, 500);
-    throw Object.assign(new Error(`Open TTS endpoint returned HTTP ${response.status}: ${message}`), { status: response.status });
+  // Upstream failures are the gateway's problem: passing a 401 through would blame the reader's token.
+  if (!response.ok) throw new Error(`The voice endpoint replied with HTTP ${response.status}.`);
+  if (dialect === "speech") {
+    const audio = Buffer.from(await response.arrayBuffer());
+    if (!audio.length) throw new Error("The voice endpoint returned no audio.");
+    return { audio_base64: audio.toString("base64"), alignment: null, content_type: response.headers.get("content-type") || "audio/wav" };
   }
   const output = await response.json();
-  if (typeof output.audio_base64 !== "string" || !output.audio_base64) {
-    throw new Error("Open TTS endpoint returned no audio.");
-  }
+  if (typeof output.audio_base64 !== "string" || !output.audio_base64) throw new Error("The voice endpoint returned no audio.");
   return {
     audio_base64: output.audio_base64,
     alignment: output.alignment || output.normalized_alignment || null,
-    content_type: "audio/mpeg",
+    content_type: output.content_type || "audio/mpeg",
   };
 }
 
@@ -333,17 +203,7 @@ export function createServer() {
       }
       if (!authorized(request)) return jsonResponseError(response, 401, "A valid Reader API bearer token is required.");
       if (request.method === "GET" && url.pathname === "/api/voices") {
-        const voices = await listOpenVoices();
-        return send(response, 200, { voices: voices.voices || [], presets: voicePresets });
-      }
-      if (request.method === "GET" && url.pathname === "/api/search") {
-        if (!consumeLimit(`${clientAddress(request)}:search`, config.searchPerMinute)) {
-          return jsonResponseError(response, 429, "Search rate limit reached. Try again in a minute.");
-        }
-        const query = normalizeQuery(url.searchParams.get("q"));
-        const limit = boundedInt(url.searchParams.get("limit"), config.maxSearchResults, 1, config.maxSearchResults);
-        const data = await searchAll(query, limit);
-        return send(response, 200, data);
+        return send(response, 200, { voices: await listOpenVoices(), presets: voicePresets });
       }
       if (request.method === "POST" && url.pathname === "/api/tts") {
         if (!consumeLimit(`${clientAddress(request)}:tts`, config.ttsPerMinute)) {
@@ -356,13 +216,13 @@ export function createServer() {
           return jsonResponseError(response, 413, `Text exceeds the ${config.maxTtsChars} character limit.`);
         }
         if (!process.env.OPEN_TTS_ENDPOINT) {
-          return jsonResponseError(response, 503, "Open voice endpoints are not configured on this server.");
+          throw notConfigured();
         }
         const characterCount = text.length;
         if (!consumeDailySpeech(clientAddress(request), characterCount)) {
           return jsonResponseError(response, 429, "Daily cloud narration character quota reached. Use the on-device voice or retry tomorrow.");
         }
-        const result = await synthesizeOpenEndpoint(body, config.maxTtsChars);
+        const result = await synthesizeOpenEndpoint(body, text);
         return send(response, 200, result);
       }
       return jsonResponseError(response, 404, "Route not found.");
@@ -379,7 +239,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   const server = createServer();
   server.listen(config.port, config.host, () => {
-    console.log(`Source Reader API listening on http://${config.host}:${config.port}`);
+    console.log(`Source A.I Reader bridge listening on http://${config.host}:${config.port}`);
   });
   for (const signal of ["SIGINT", "SIGTERM"]) {
     process.on(signal, () => server.close(() => process.exit(0)));

@@ -11,8 +11,21 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // Open-weight speech runtime and the bundled voice pack are published as GitHub release assets.
+        ivy {
+            url "https://github.com/k2-fsa/sherpa-onnx/releases/download"
+            patternLayout { artifact "v[revision]/[module]-[revision].[ext]" }
+            metadataSources { artifact() }
+            content { includeGroup "sherpa.runtime" }
+        }
+        ivy {
+            url "https://github.com/k2-fsa/sherpa-onnx/releases/download"
+            patternLayout { artifact "tts-models/[module].[ext]" }
+            metadataSources { artifact() }
+            content { includeGroup "sherpa.voices" }
+        }
     }
 }
 
-rootProject.name = "SourceReaderAI"
+rootProject.name = "SourceAIReader"
 include(":app")
