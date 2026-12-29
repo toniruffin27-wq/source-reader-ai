@@ -13,6 +13,7 @@ class AndroidTtsProvider(context: Context) : VoiceProvider, TextToSpeech.OnInitL
     override val label = "On-device"
     private val initialized = CompletableDeferred<Int>()
     private val engine = TextToSpeech(context.applicationContext, this)
+    @Volatile private var activeId = ""
 
     override fun onInit(status: Int) {
         if (!initialized.isCompleted) initialized.complete(status)
@@ -44,28 +45,32 @@ class AndroidTtsProvider(context: Context) : VoiceProvider, TextToSpeech.OnInitL
         onFailure: (String) -> Unit,
     ) {
         check(initialized.await() == TextToSpeech.SUCCESS) { "Android text-to-speech could not start." }
+        activeId = ""
         engine.stop()
         require(segments.isNotEmpty()) { "There is no readable text to narrate." }
         engine.setSpeechRate(speed.coerceIn(0.25f, 4f))
         var index = 0
-        var activeId = ""
         val offsets = mutableMapOf<String, Int>()
         lateinit var startNext: () -> Unit
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) = Unit
             override fun onDone(utteranceId: String?) {
-                if (utteranceId != activeId) return
+                if (utteranceId == null || utteranceId != activeId) return
                 index++
                 if (index >= segments.size) onFinished() else startNext()
             }
             @Deprecated("Deprecated in Android")
             override fun onError(utteranceId: String?) {
-                if (utteranceId == activeId) onFailure("Android TTS failed.")
+                if (utteranceId != null && utteranceId == activeId) onFailure("Android TTS failed.")
             }
             override fun onError(utteranceId: String?, errorCode: Int) {
-                if (utteranceId == activeId) onFailure("Android TTS failed ($errorCode).")
+                if (utteranceId != null && utteranceId == activeId) onFailure("Android TTS failed ($errorCode).")
+            }
+            override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                if (utteranceId != null && utteranceId == activeId) onFailure("Narration was interrupted.")
             }
             override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
+                if (utteranceId == null || utteranceId != activeId) return
                 val base = offsets[utteranceId] ?: return
                 onCharacter(base + start)
             }
@@ -80,19 +85,25 @@ class AndroidTtsProvider(context: Context) : VoiceProvider, TextToSpeech.OnInitL
                     !it.isNetworkConnectionRequired && it.locale.language == Locale.getDefault().language
                 }
             if (selected != null) engine.voice = selected
-            activeId = UUID.randomUUID().toString()
-            offsets[activeId] = segment.start
-            val result = engine.speak(segment.text, TextToSpeech.QUEUE_FLUSH, null, activeId)
-            if (result != TextToSpeech.SUCCESS) onFailure("Android TTS could not queue this passage.")
+            val utteranceId = UUID.randomUUID().toString()
+            activeId = utteranceId
+            offsets[utteranceId] = segment.start
+            val result = engine.speak(segment.text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+            if (result != TextToSpeech.SUCCESS) {
+                activeId = ""
+                onFailure("Android TTS could not queue this passage.")
+            }
         }
         startNext()
     }
 
     fun stop() {
+        activeId = ""
         engine.stop()
     }
 
     fun close() {
+        activeId = ""
         engine.stop()
         engine.shutdown()
     }
