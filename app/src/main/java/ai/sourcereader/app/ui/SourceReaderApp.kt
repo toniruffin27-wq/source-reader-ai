@@ -391,7 +391,7 @@ fun SourceReaderApp() {
                                         preferredProviderId = choice?.providerId.orEmpty(),
                                         voiceId = voiceId,
                                         presetId = presetId,
-                                        voicePrompt = voicePrompt,
+                                        voiceProfilePrompt = voicePrompt,
                                     ),
                                 )
                                 if (generation != playGeneration) return@runCatching
@@ -463,7 +463,7 @@ fun SourceReaderApp() {
                             preferredProviderId = option.providerId,
                             voiceId = voiceId,
                             presetId = option.presetId,
-                            voicePrompt = store.voiceDesignDescription(),
+                            voiceProfilePrompt = store.voiceDesignDescription(),
                         ),
                     )
                     val file = audioCache.getOrWrite("preview|$voiceId|${option.presetId.orEmpty()}", audio)
