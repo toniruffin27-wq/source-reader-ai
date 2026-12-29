@@ -1,47 +1,22 @@
 package ai.sourcereader.app.ui
 
+import android.content.ClipboardManager
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -53,12 +28,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import ai.sourcereader.app.data.AudioCache
@@ -78,20 +57,25 @@ import ai.sourcereader.app.model.AnnotationKind
 import ai.sourcereader.app.model.ReaderAnnotation
 import ai.sourcereader.app.model.ReaderDocument
 import ai.sourcereader.app.model.SearchResult
-import ai.sourcereader.app.playback.ReaderPlaybackService
 import ai.sourcereader.app.playback.PlayerController
+import ai.sourcereader.app.playback.ReaderPlaybackService
 import ai.sourcereader.app.playback.TimestampAligner
 import ai.sourcereader.app.voice.AndroidTtsProvider
 import ai.sourcereader.app.voice.OpenEndpointProvider
+import ai.sourcereader.app.voice.VoiceOption
 import ai.sourcereader.app.voice.VoiceRouteRequest
 import ai.sourcereader.app.voice.VoiceRouter
-import ai.sourcereader.app.voice.VoiceOption
+import ai.sourcereader.app.widget.ReaderWidgets
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 
 private enum class ReaderTab { LIBRARY, DISCOVER, SETTINGS }
+
+private const val MAX_READING_RANGE = 3_000
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -129,6 +113,13 @@ fun SourceReaderApp() {
     var cloudWordSpans by remember { mutableStateOf(emptyList<ai.sourcereader.app.playback.WordSpan>()) }
     var cloudStart by remember { mutableIntStateOf(0) }
     var cloudText by remember { mutableStateOf("") }
+    var playbackMode by remember { mutableStateOf("") }
+    var cloudDocument by remember { mutableStateOf<ReaderDocument?>(null) }
+    var cloudAutoContinue by remember { mutableStateOf(true) }
+    var cloudEnd by remember { mutableIntStateOf(0) }
+    var cloudAdvanceHandled by remember { mutableStateOf(true) }
+    var prefetchJob by remember { mutableStateOf<Job?>(null) }
+    var playGeneration by remember { mutableIntStateOf(0) }
     var searchText by rememberSaveable { mutableStateOf("") }
     var searchResults by remember { mutableStateOf(emptyList<SearchResult>()) }
     var showPaste by remember { mutableStateOf(false) }
@@ -152,6 +143,7 @@ fun SourceReaderApp() {
         )
         onDispose {
             sleepJob?.cancel()
+            prefetchJob?.cancel()
             localVoice.close()
             MediaController.releaseFuture(controllerFuture)
         }
@@ -164,18 +156,6 @@ fun SourceReaderApp() {
             runCatching { cloudVoice.voices() }
                 .onSuccess { voiceOptions = voiceOptions + it }
                 .onFailure { status = "Cloud voices unavailable: ${it.message}" }
-        }
-    }
-
-    LaunchedEffect(mediaController) {
-        while (true) {
-            val controller = mediaController
-            isPlaying = controller?.isPlaying == true || localSpeaking
-            if (controller?.isPlaying == true) {
-                val activeWord = cloudWordSpans.lastOrNull { it.startMs <= controller.currentPosition }
-                if (activeWord != null) cursor = activeWord.startOffset
-            }
-            delay(180)
         }
     }
 
@@ -228,7 +208,33 @@ fun SourceReaderApp() {
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { importDocument(it) }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { scanImage(it) }
 
-    fun playLocal(document: ReaderDocument, offset: Int = cursor, endExclusive: Int? = null) {
+    fun haltPlayback() {
+        playGeneration++
+        prefetchJob?.cancel()
+        prefetchJob = null
+        localVoice.stop()
+        localSpeaking = false
+        mediaController?.pause()
+        cloudAdvanceHandled = true
+        playbackMode = ""
+        busy = false
+    }
+
+    fun finishDocument(document: ReaderDocument) {
+        localSpeaking = false
+        playbackMode = ""
+        cloudAdvanceHandled = true
+        cursor = document.text.length
+        selected?.let { doc -> if (doc.id == document.id) saveDocument(doc.copy(bookmark = 0)) }
+        status = "Finished ${document.title}."
+    }
+
+    fun playLocal(
+        document: ReaderDocument,
+        offset: Int = cursor,
+        endExclusive: Int? = null,
+        autoContinue: Boolean = endExclusive == null,
+    ) {
         val range = endExclusive?.let { end ->
             val start = offset.coerceIn(0, document.text.length)
             val textEnd = end.coerceIn(start, document.text.length)
@@ -236,13 +242,35 @@ fun SourceReaderApp() {
             val leading = passage.indexOfFirst { !it.isWhitespace() }.let { if (it < 0) passage.length else it }
             IntRangeText(start + leading, passage.trim())
         } ?: readingRange(document.text, offset)
+        if (range.text.isBlank()) {
+            localSpeaking = false
+            playbackMode = ""
+            status = "There is no more text in this document."
+            return
+        }
         val rules = store.pronunciationRules()
         val pieces = SpeechChunker.dialogue(range.text).flatMap { segment ->
             SpeechChunker.split(segment.text).map { chunk ->
                 chunk.copy(start = range.start + segment.start + chunk.start, speaker = segment.speaker)
             }
         }.map { it.copy(text = DocumentCleaner.normalizeForSpeech(it.text, rules)) }
+        if (pieces.isEmpty()) {
+            localSpeaking = false
+            playbackMode = ""
+            status = "There is no more text in this document."
+            return
+        }
+        prefetchJob?.cancel()
+        prefetchJob = null
+        val generation = ++playGeneration
+        mediaController?.pause()
+        playbackMode = "local"
+        cloudDocument = null
+        cloudAdvanceHandled = true
+        cursor = range.start
         localSpeaking = true
+        val localEnd = range.start + range.text.length
+        val continued = autoContinue && endExclusive == null
         scope.launch {
             runCatching {
                 localVoice.speak(
@@ -250,16 +278,45 @@ fun SourceReaderApp() {
                     selectedVoiceId.takeIf { it.startsWith("android:") },
                     document.speakerVoices,
                     speed,
-                    onCharacter = { cursor = it },
-                    onFinished = { localSpeaking = false; status = "Finished this passage." },
-                    onFailure = { localSpeaking = false; status = it },
+                    onCharacter = { position ->
+                        scope.launch { if (generation == playGeneration) cursor = position }
+                    },
+                    onFinished = {
+                        scope.launch {
+                            if (generation != playGeneration) return@launch
+                            if (continued && localEnd < document.text.length) {
+                                val next = readingRange(document.text, localEnd)
+                                if (next.text.isNotBlank()) playLocal(document, localEnd)
+                                else finishDocument(document)
+                            } else if (continued) {
+                                finishDocument(document)
+                            } else {
+                                localSpeaking = false
+                                status = "Finished this passage."
+                            }
+                        }
+                    },
+                    onFailure = { message ->
+                        scope.launch {
+                            if (generation == playGeneration) {
+                                localSpeaking = false
+                                playbackMode = ""
+                                status = message
+                            }
+                        }
+                    },
                 )
-            }.onFailure { localSpeaking = false; status = it.message ?: "Could not start the on-device voice." }
-            cursor = range.start
+            }.onFailure { error ->
+                if (generation == playGeneration) {
+                    localSpeaking = false
+                    playbackMode = ""
+                    status = error.message ?: "Could not start the on-device voice."
+                }
+            }
         }
     }
 
-    fun playCloud(document: ReaderDocument, offset: Int = cursor) {
+    fun playCloud(document: ReaderDocument, offset: Int = cursor, autoContinue: Boolean = true) {
         val controller = mediaController
         if (controller == null) {
             status = "Media playback is still starting. Try again in a moment."
@@ -275,19 +332,31 @@ fun SourceReaderApp() {
         val presetId = choice?.presetId
         val range = readingRange(document.text, offset)
         if (range.text.isBlank()) {
+            localSpeaking = false
+            playbackMode = ""
             status = "There is no more text in this document."
             return
         }
+        prefetchJob?.cancel()
+        prefetchJob = null
+        val generation = ++playGeneration
+        localVoice.stop()
+        localSpeaking = false
+        playbackMode = "cloud"
+        cloudDocument = document
+        cloudAutoContinue = autoContinue
+        cloudEnd = range.start + range.text.length
+        cloudAdvanceHandled = true
+        busy = true
+        status = "Preparing cloud narration…"
         scope.launch {
-            busy = true
-            status = "Preparing cloud narration…"
-            runCatching {
-                val speechText = DocumentCleaner.normalizeForSpeech(range.text, store.pronunciationRules())
+            try {
                 val voicePrompt = store.voiceDesignDescription()
+                val speechText = DocumentCleaner.normalizeForSpeech(range.text, store.pronunciationRules())
                 val cacheKey = "${document.id}|$voiceId|${presetId.orEmpty()}|$voicePrompt|${range.start}|$speechText"
-                val cached = audioCache.find(cacheKey)
-                val file = if (cached != null) cached else {
-                    val speech = voiceRouter.synthesize(
+                val file = audioCache.find(cacheKey) ?: audioCache.getOrWrite(
+                    cacheKey,
+                    voiceRouter.synthesize(
                         VoiceRouteRequest(
                             text = speechText,
                             preferredProviderId = choice?.providerId.orEmpty(),
@@ -295,23 +364,89 @@ fun SourceReaderApp() {
                             presetId = presetId,
                             voiceProfilePrompt = voicePrompt,
                         ),
-                    )
-                    audioCache.getOrWrite(cacheKey, speech)
-                }
+                    ),
+                )
+                if (generation != playGeneration) return@launch
                 cloudAlignment = audioCache.alignment(cacheKey)
                 cloudStart = range.start
                 cloudText = speechText
                 cloudWordSpans = TimestampAligner.alignWords(cloudText, cloudStart, cloudAlignment)
                 cursor = range.start
                 playFile(controller, file, document.title, speed)
+                cloudAdvanceHandled = false
                 saveDocument(document.copy(narratorId = selectedVoiceId))
-            }.onSuccess { status = "Cloud narration ready. Audio is cached on this device." }
-                .onFailure {
-                    status = "Cloud voice unavailable; switching to your on-device voice."
-                    playLocal(document, offset)
+                busy = false
+                status = "Narrating ${document.title}."
+                if (autoContinue && cloudEnd < document.text.length) {
+                    prefetchJob = scope.launch(Dispatchers.IO) {
+                        runCatching {
+                            val next = readingRange(document.text, cloudEnd)
+                            if (next.text.isBlank()) return@runCatching
+                            val nextSpeech = DocumentCleaner.normalizeForSpeech(next.text, store.pronunciationRules())
+                            val nextKey = "${document.id}|$voiceId|${presetId.orEmpty()}|$voicePrompt|${next.start}|$nextSpeech"
+                            if (audioCache.find(nextKey) == null) {
+                                val speech = voiceRouter.synthesize(
+                                    VoiceRouteRequest(
+                                        text = nextSpeech,
+                                        preferredProviderId = choice?.providerId.orEmpty(),
+                                        voiceId = voiceId,
+                                        presetId = presetId,
+                                        voicePrompt = voicePrompt,
+                                    ),
+                                )
+                                if (generation != playGeneration) return@runCatching
+                                audioCache.getOrWrite(nextKey, speech)
+                            }
+                        }
+                    }
                 }
-            busy = false
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                if (generation != playGeneration) return@launch
+                busy = false
+                status = "Cloud voice unavailable; switching to your on-device voice."
+                playLocal(document, range.start, autoContinue = autoContinue)
+            }
         }
+    }
+
+    fun startReading(document: ReaderDocument, offset: Int) {
+        val voiceKey = document.narratorId.ifBlank { selectedVoiceId }
+        selectedVoiceId = voiceKey
+        val isCloud = voiceKey.startsWith("open-endpoint:") &&
+            voiceOptions.any { "${it.providerId}:${it.id}" == voiceKey }
+        if (isCloud) playCloud(document, offset) else playLocal(document, offset)
+    }
+
+    fun jumpTo(target: Int, document: ReaderDocument? = selected) {
+        val doc = document ?: return
+        cursor = target
+        val wasLocal = playbackMode == "local" && localSpeaking
+        val wasCloud = playbackMode == "cloud" && mediaController?.isPlaying == true
+        when {
+            wasLocal -> playLocal(doc, target)
+            wasCloud -> playCloud(doc, target)
+            playbackMode.isNotEmpty() -> haltPlayback()
+        }
+    }
+
+    fun seekSentence(forward: Boolean) {
+        val doc = selected ?: return
+        val text = doc.text
+        val current = DocumentCleaner.sentenceAt(text, cursor)
+        val target = if (forward) {
+            (current?.last?.plus(1) ?: cursor).coerceAtMost(text.length)
+        } else {
+            val previous = (current?.first ?: cursor) - 1
+            if (previous < 0) 0 else DocumentCleaner.sentenceAt(text, previous)?.first ?: 0
+        }
+        jumpTo(target, doc)
+    }
+
+    fun seekChapter(forward: Boolean) {
+        val doc = selected ?: return
+        jumpTo(DocumentCleaner.nextChapter(doc.text, cursor, forward), doc)
     }
 
     fun previewVoice(option: VoiceOption) {
@@ -328,7 +463,7 @@ fun SourceReaderApp() {
                             preferredProviderId = option.providerId,
                             voiceId = voiceId,
                             presetId = option.presetId,
-                            voiceProfilePrompt = store.voiceDesignDescription(),
+                            voicePrompt = store.voiceDesignDescription(),
                         ),
                     )
                     val file = audioCache.getOrWrite("preview|$voiceId|${option.presetId.orEmpty()}", audio)
@@ -358,12 +493,127 @@ fun SourceReaderApp() {
     }
 
     fun stopPlayback() {
-        localVoice.stop()
-        localSpeaking = false
-        mediaController?.pause()
+        haltPlayback()
         sleepJob?.cancel()
         isPlaying = false
+        selected?.let { doc -> if (cursor in 1 until doc.text.length) saveDocument(doc.copy(bookmark = cursor)) }
         status = "Playback stopped."
+    }
+
+    fun pasteFromClipboard() {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        val text = clipboard?.primaryClip?.takeIf { it.itemCount > 0 }
+            ?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty().trim()
+        if (text.isBlank()) {
+            status = "Your clipboard is empty. Copy some text first."
+            return
+        }
+        val cleaned = DocumentCleaner.cleanText(text)
+        if (cleaned.isBlank()) {
+            status = "Your clipboard has no readable text."
+            return
+        }
+        val title = text.lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.take(60)
+            ?.ifBlank { "Pasted text" } ?: "Pasted text"
+        val document = ReaderDocument(title = title, text = cleaned, source = "Pasted text")
+        store.save(document)
+        documents = store.all()
+        selected = document
+        tab = ReaderTab.LIBRARY
+        cursor = 0
+        playLocal(document, 0)
+    }
+
+    LaunchedEffect(mediaController) {
+        while (true) {
+            val controller = mediaController
+            isPlaying = controller?.isPlaying == true || localSpeaking
+            if (controller?.isPlaying == true && playbackMode == "cloud") {
+                val position = controller.currentPosition
+                val doc = cloudDocument
+                val end = (cloudStart + cloudText.length).coerceAtMost(doc?.text?.length ?: Int.MAX_VALUE)
+                val updated = if (cloudAlignment.isNotEmpty()) {
+                    cloudWordSpans.lastOrNull { it.startMs <= position }?.startOffset
+                } else if (controller.duration > 0L) {
+                    cloudStart + ((position.coerceIn(0L, controller.duration) * cloudText.length) / controller.duration).toInt()
+                } else null
+                if (updated != null) cursor = updated.coerceIn(cloudStart, end)
+            }
+            if (playbackMode == "cloud" && controller != null &&
+                controller.playbackState == Player.STATE_ENDED && !cloudAdvanceHandled
+            ) {
+                cloudAdvanceHandled = true
+                val doc = cloudDocument
+                if (doc != null && cloudAutoContinue && cloudEnd < doc.text.length) {
+                    val next = readingRange(doc.text, cloudEnd)
+                    if (next.text.isNotBlank()) playCloud(doc, cloudEnd) else finishDocument(doc)
+                } else if (doc != null) {
+                    finishDocument(doc)
+                }
+            }
+            delay(180)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        var lastNonce = 0L
+        ReaderWidgets.actions.collect { event ->
+            if (event == null || event.nonce == lastNonce) return@collect
+            lastNonce = event.nonce
+            when (event.action) {
+                ReaderWidgets.ACTION_PASTE -> pasteFromClipboard()
+                ReaderWidgets.ACTION_CONTINUE, ReaderWidgets.ACTION_OPEN -> {
+                    val doc = event.docId?.let { id -> documents.firstOrNull { it.id == id } } ?: documents.lastOrNull()
+                    if (doc == null) {
+                        status = "Your library is empty. Paste or import a document first."
+                        showPaste = true
+                    } else {
+                        tab = ReaderTab.LIBRARY
+                        selected = doc
+                        selectedVoiceId = doc.narratorId.ifBlank { selectedVoiceId }
+                        val start = doc.bookmark.takeIf { it in 0 until doc.text.length } ?: 0
+                        cursor = start
+                        if (event.action == ReaderWidgets.ACTION_CONTINUE) startReading(doc, start)
+                    }
+                }
+                ReaderWidgets.ACTION_TOGGLE -> {
+                    if (localSpeaking || mediaController?.isPlaying == true) {
+                        stopPlayback()
+                    } else {
+                        val doc = selected ?: documents.lastOrNull()?.also {
+                            selected = it
+                            tab = ReaderTab.LIBRARY
+                            cursor = it.bookmark.takeIf { bookmark -> bookmark in 0 until it.text.length } ?: 0
+                        }
+                        if (doc == null) status = "Nothing to play. Paste or open a document."
+                        else startReading(doc, cursor.coerceIn(0, doc.text.length))
+                    }
+                }
+                ReaderWidgets.ACTION_NEXT -> seekSentence(true)
+                ReaderWidgets.ACTION_PREV -> seekSentence(false)
+                ReaderWidgets.ACTION_STOP -> stopPlayback()
+            }
+        }
+    }
+
+    LaunchedEffect(selected?.id, selected?.title, isPlaying, documents, cursor / 2000) {
+        val doc = selected
+        val progress = if (doc != null && doc.text.isNotEmpty()) {
+            ((cursor.coerceIn(0, doc.text.length) * 100) / doc.text.length)
+        } else 0
+        val detail = when {
+            busy -> "Preparing narration…"
+            isPlaying -> "Playing · $progress%"
+            doc != null -> "$progress% read · Tap to continue"
+            else -> "Paste, import, or open a document"
+        }
+        ReaderWidgets.saveState(
+            context = context,
+            docId = doc?.id,
+            title = doc?.title ?: "No document open",
+            detail = detail,
+            isPlaying = isPlaying,
+        )
     }
 
     fun search() {
@@ -551,20 +801,8 @@ fun SourceReaderApp() {
                                 speed = it
                                 mediaController?.let { controller -> PlayerController(controller).setSpeed(it) }
                             },
-                            onSeek = { cursor = it; mediaController?.seekTo(0); localVoice.stop() },
-                            onSkipSentence = { forward ->
-                                val text = selected!!.text
-                                val current = DocumentCleaner.sentenceAt(text, cursor)
-                                cursor = if (forward) {
-                                    (current?.last?.plus(1) ?: cursor).coerceAtMost(text.length)
-                                } else {
-                                    val previous = (current?.first ?: cursor) - 1
-                                    if (previous < 0) 0 else DocumentCleaner.sentenceAt(text, previous)?.first ?: 0
-                                }
-                                localVoice.stop()
-                                localSpeaking = false
-                                mediaController?.pause()
-                            },
+                            onSeek = { target -> jumpTo(target, selected) },
+                            onSkipSentence = { forward -> seekSentence(forward) },
                             onBookmark = { saveDocument(selected!!.copy(bookmark = cursor)); status = "Bookmark saved." },
                             onHighlight = { addHighlight(selected!!) },
                             onClip = { addClip(selected!!) },
@@ -574,16 +812,8 @@ fun SourceReaderApp() {
                             },
                             onNote = { showNoteEditor = true },
                             onSpeakerVoices = { voices -> saveDocument(selected!!.copy(speakerVoices = voices)) },
-                            onNextChapter = {
-                                cursor = DocumentCleaner.nextChapter(selected!!.text, cursor, true)
-                                localVoice.stop()
-                                mediaController?.seekTo(0)
-                            },
-                            onPreviousChapter = {
-                                cursor = DocumentCleaner.nextChapter(selected!!.text, cursor, false)
-                                localVoice.stop()
-                                mediaController?.seekTo(0)
-                            },
+                            onNextChapter = { seekChapter(true) },
+                            onPreviousChapter = { seekChapter(false) },
                             onSleep = { minutes ->
                                 sleepJob?.cancel()
                                 sleepJob = scope.launch {
@@ -603,7 +833,12 @@ fun SourceReaderApp() {
                             )
                             tab == ReaderTab.LIBRARY -> LibraryScreen(
                             documents = documents,
-                            onOpen = { document -> selected = document; cursor = document.bookmark; selectedVoiceId = document.narratorId },
+                            onOpen = { document ->
+                                selected = document
+                                cursor = document.bookmark.takeIf { it in 0 until document.text.length } ?: 0
+                                selectedVoiceId = document.narratorId.ifBlank { selectedVoiceId }
+                                tab = ReaderTab.LIBRARY
+                            },
                             onPickFile = { filePicker.launch(arrayOf("*/*")) },
                             onScan = { camera.launch(null) },
                             onPaste = { showPaste = true },
@@ -672,12 +907,18 @@ fun SourceReaderApp() {
     if (showPaste) PasteDialog(
         onDismiss = { showPaste = false },
         onCreate = { title, text ->
-            val document = ReaderDocument(title = title.ifBlank { "Pasted text" }, text = DocumentCleaner.cleanText(text), source = "Pasted text")
-            store.save(document)
-            documents = store.all()
-            selected = document
-            cursor = 0
-            showPaste = false
+            val cleaned = DocumentCleaner.cleanText(text)
+            if (cleaned.isBlank()) {
+                status = "There is no readable text."
+            } else {
+                val document = ReaderDocument(title = title.ifBlank { "Pasted text" }, text = cleaned, source = "Pasted text")
+                store.save(document)
+                documents = store.all()
+                selected = document
+                cursor = 0
+                showPaste = false
+                playLocal(document, 0)
+            }
         },
     )
     if (showUrl) UrlDialog(onDismiss = { showUrl = false }, onImport = { openUrl(it) })
@@ -711,11 +952,11 @@ private val ModifierWidthMax = 760.dp
 
 private fun readingRange(text: String, cursor: Int): IntRangeText {
     val start = cursor.coerceIn(0, text.length)
-    val chapterEnd = DocumentCleaner.chapters(text).firstOrNull { it > start } ?: text.length
-    var end = minOf(chapterEnd, start + 4_500)
+    val chapterEnd = DocumentCleaner.chapters(text).firstOrNull { it > start + 1_500 } ?: text.length
+    var end = minOf(chapterEnd, start + MAX_READING_RANGE)
     if (end < chapterEnd) {
         val boundary = text.lastIndexOfAny(charArrayOf('.', '!', '?', '\n'), end - 1)
-        if (boundary > start + 2_000) end = boundary + 1
+        if (boundary > start + 1_500) end = boundary + 1
     }
     val passage = text.substring(start, end)
     val leading = passage.indexOfFirst { !it.isWhitespace() }.let { if (it < 0) passage.length else it }
