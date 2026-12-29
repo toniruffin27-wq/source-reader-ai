@@ -29,11 +29,13 @@ import ai.sourcereader.app.voice.SignatureVoices
 import ai.sourcereader.app.voice.VoicePackManager
 import ai.sourcereader.app.voice.VoicePacks
 import ai.sourcereader.app.voice.VoiceRouter
+import ai.sourcereader.app.widget.ReaderWidgets
 import android.content.Context
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -80,6 +82,11 @@ class AppGraph(private val context: Context) {
             runCatching { packs.install(VoicePacks.signature) }
         }
         scope.launch { settings.settings.map { it.designedVoices }.distinctUntilChanged().collect(router::setDesignedVoices) }
+        scope.launch {
+            combine(player.state, library.records) { state, records -> state to records }.collect { (state, records) ->
+                runCatching { ReaderWidgets.sync(context, state, records) }
+            }
+        }
         scope.launch {
             var active = emptyList<SpeechEndpoint>()
             settings.settings.map { it.endpoints }.distinctUntilChanged().collect { next ->

@@ -2,6 +2,7 @@ package ai.sourcereader.app
 
 import ai.sourcereader.app.ui.AppViewModel
 import ai.sourcereader.app.ui.SourceReaderScreen
+import ai.sourcereader.app.widget.ReaderWidgets
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -41,6 +42,7 @@ class MainActivity : ComponentActivity() {
 
     /** Accepts text, links and files shared from other apps. */
     private fun receive(intent: Intent) {
+        if (ReaderWidgets.dispatch(this, model, intent)) return
         if (intent.getBooleanExtra(EXTRA_OPEN_READER, false)) return model.showReader()
         when (intent.action) {
             Intent.ACTION_VIEW -> intent.data?.let { model.importFile(it) }
