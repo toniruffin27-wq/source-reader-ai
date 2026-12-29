@@ -26,6 +26,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ai.sourcereader.app.data.SpeechChunker
@@ -33,24 +36,40 @@ import ai.sourcereader.app.voice.VoiceOption
 
 @Composable
 internal fun PasteDialog(onDismiss: () -> Unit, onCreate: (String, String) -> Unit) {
+    val context = LocalContext.current
     var title by remember { mutableStateOf("") }
     var text by remember { mutableStateOf("") }
+    fun pasteClipboard() {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        val pasted = clipboard?.primaryClip?.takeIf { it.itemCount > 0 }
+            ?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+        if (pasted.isNotBlank()) {
+            text = pasted
+            if (title.isBlank()) {
+                title = pasted.lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.take(60).orEmpty()
+            }
+        }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Paste or compose text") },
         text = {
             Column {
+                OutlinedButton(onClick = { pasteClipboard() }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Paste from clipboard")
+                }
+                Spacer(Modifier.height(8.dp))
                 OutlinedTextField(title, { title = it }, label = { Text("Title (optional)") }, singleLine = true)
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     text,
                     { text = it },
                     label = { Text("Text to read") },
-                    modifier = Modifier.fillMaxWidth().height(220.dp),
+                    modifier = Modifier.fillMaxWidth().height(200.dp),
                 )
             }
         },
-        confirmButton = { Button(onClick = { if (text.isNotBlank()) onCreate(title, text) }, enabled = text.isNotBlank()) { Text("Add & read") } },
+        confirmButton = { Button(onClick = { if (text.isNotBlank()) onCreate(title, text) }, enabled = text.isNotBlank()) { Text("Add & listen") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
