@@ -133,6 +133,14 @@ private fun Composer(model: AppViewModel, compact: Boolean) {
             GoldButton("Soft", { wrap("[soft]", "[/soft]") }, icon = R.drawable.ic_ear, finish = Finish.BURNISHED, compact = true)
         }
         FlowRow(Modifier.fillMaxWidth().padding(top = 16.dp), Arrangement.spacedBy(12.dp), Arrangement.spacedBy(12.dp)) {
+            GoldButton("Paste & listen", {
+                val pasted = clipboard.getText()?.text?.trim().orEmpty()
+                if (pasted.isBlank()) model.say("The clipboard is empty.")
+                else {
+                    body = TextFieldValue("")
+                    model.compose("", pasted, true)
+                }
+            }, icon = R.drawable.ic_paste, finish = Finish.BURNISHED)
             GoldButton("Listen now", { submit(true) }, icon = R.drawable.ic_play, enabled = ready)
             GoldButton("Save for later", { submit(false) }, icon = R.drawable.ic_bookmark, finish = Finish.BURNISHED, enabled = ready)
         }
