@@ -1,6 +1,9 @@
 package ai.sourcereader.app.ui
 
 import ai.sourcereader.app.R
+import ai.sourcereader.app.lock.LockPolicy
+import ai.sourcereader.app.lock.LockResult
+import ai.sourcereader.app.lock.LockStore
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -27,7 +30,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,35 +54,58 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.security.MessageDigest
+import kotlinx.coroutines.delay
 
-/** Checks the four-digit PIN that opens the app on this device. */
-object AppLock {
-    const val LENGTH = 4
-    private const val SALT = "source-ai-reader/lock"
-    private const val DIGEST = "beaebb3161f8f78071733a6f85cebcfb3a6173c11d8ccfa05fd6fc8da3793863"
-
-    fun accepts(pin: String): Boolean {
-        val digest = MessageDigest.getInstance("SHA-256").digest("$SALT:$pin".toByteArray()).joinToString("") { "%02x".format(it) }
-        return MessageDigest.isEqual(digest.toByteArray(), DIGEST.toByteArray())
-    }
-}
-
+/** PIN entry. Attempts and lockout deadlines come from persistent storage, never from memory. */
 @Composable
-fun LockScreen(onUnlock: () -> Unit) {
+fun LockScreen(lock: LockStore, onUnlock: (legacyPin: Boolean) -> Unit) {
+    val initial = remember { lock.state() }
     var pin by remember { mutableStateOf("") }
-    var wrong by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    var detail by remember { mutableStateOf<String?>(null) }
+    var lockoutUntil by remember { mutableLongStateOf(initial.lockoutUntil) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val keyboard = LocalSoftwareKeyboardController.current
-    fun submit() {
-        if (AppLock.accepts(pin)) {
-            keyboard?.hide()
-            pin = ""
-            onUnlock()
-        } else {
-            wrong = true
-            pin = ""
+    val remainingSeconds = ((lockoutUntil - now + 999) / 1000).coerceAtLeast(0)
+
+    LaunchedEffect(lockoutUntil) {
+        while (true) {
+            now = System.currentTimeMillis()
+            if (now >= lockoutUntil) break
+            delay(500)
+        }
+        if (notice?.startsWith("Too many tries") == true) {
+            notice = null
+            detail = null
         }
     }
+
+    fun submit() {
+        if (remainingSeconds > 0) return
+        val decision = lock.unlock(pin)
+        lockoutUntil = decision.state.lockoutUntil
+        now = System.currentTimeMillis()
+        when (decision.result) {
+            LockResult.SUCCESS, LockResult.SUCCESS_LEGACY -> {
+                keyboard?.hide()
+                pin = ""
+                notice = null
+                detail = null
+                onUnlock(decision.result == LockResult.SUCCESS_LEGACY)
+            }
+            LockResult.WRONG -> {
+                pin = ""
+                notice = "That password is not right."
+                detail = "${decision.remainingTries} ${if (decision.remainingTries == 1) "try" else "tries"} left before a short lock."
+            }
+            LockResult.LOCKED -> {
+                pin = ""
+                notice = "Too many tries. Try again in ${remainingSeconds.coerceAtLeast(1)} seconds."
+                detail = "This lock lasts after the app restarts."
+            }
+        }
+    }
+
     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         val short = maxHeight < 700.dp
         val emblem = if (short) 84.dp else 150.dp
@@ -95,8 +123,11 @@ fun LockScreen(onUnlock: () -> Unit) {
                 Text("Enter your password", style = Type.Heading.copy(fontWeight = FontWeight.Normal), color = Rose.Ink, textAlign = TextAlign.Center)
                 BasicTextField(
                     pin, { value ->
-                        pin = value.filter(Char::isDigit).take(AppLock.LENGTH)
-                        if (pin.isNotEmpty()) wrong = false
+                        pin = value.filter(Char::isDigit).take(LockPolicy.MAX_DIGITS)
+                        if (pin.isNotEmpty()) {
+                            notice = null
+                            detail = null
+                        }
                     },
                     Modifier.fillMaxWidth().height(58.dp).stamped(Stamp.RECESSED, 29.dp).semantics { contentDescription = "Password" },
                     textStyle = TextStyle(color = Color.Transparent, fontSize = 1.sp),
@@ -105,8 +136,9 @@ fun LockScreen(onUnlock: () -> Unit) {
                     keyboardActions = KeyboardActions(onDone = { submit() }),
                     decorationBox = { field ->
                         Box(Modifier.fillMaxSize(), Alignment.Center) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                                repeat(AppLock.LENGTH) { index ->
+                            val slots = maxOf(LockPolicy.MIN_DIGITS, pin.length)
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                repeat(slots) { index ->
                                     if (index == pin.length && index > 0) Box(Modifier.width(1.5.dp).height(24.dp).background(Rose.Bronze))
                                     Box(Modifier.size(10.dp).background(if (index < pin.length) Rose.Bronze else Rose.Antique.copy(alpha = 0.55f), CircleShape))
                                 }
@@ -115,8 +147,14 @@ fun LockScreen(onUnlock: () -> Unit) {
                         }
                     },
                 )
-                if (wrong) Text("That password is not right.", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = Type.Small, color = Rose.Alarm)
-                GoldButton("UNLOCK", ::submit, Modifier.fillMaxWidth().heightIn(min = 58.dp), large = true)
+                notice?.let { message ->
+                    Text(
+                        if (remainingSeconds > 0) "Too many tries. Try again in ${remainingSeconds.coerceAtLeast(1)} seconds." else message,
+                        Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = Type.Small, color = Rose.Alarm, textAlign = TextAlign.Center,
+                    )
+                }
+                detail?.let { message -> Text(message, style = Type.Small, color = Rose.Ink, textAlign = TextAlign.Center) }
+                GoldButton(if (remainingSeconds > 0) "LOCKED FOR ${remainingSeconds}s" else "UNLOCK", ::submit, Modifier.fillMaxWidth().heightIn(min = 58.dp), large = true, enabled = remainingSeconds == 0L)
             }
             Text("Private on this device", Modifier.padding(top = if (short) 14.dp else 80.dp), style = Type.Subheading.copy(fontWeight = FontWeight.Medium), color = Rose.Ink)
         }

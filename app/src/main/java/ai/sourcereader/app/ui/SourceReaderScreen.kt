@@ -94,7 +94,7 @@ fun SourceReaderScreen(model: AppViewModel) {
 
     SourceTheme(settings.highContrast, settings.reduceMotion) {
         Wallpaper {
-            if (!model.unlocked) LockScreen { model.unlocked = true } else BoxWithConstraints(Modifier.fillMaxSize()) {
+            if (!model.unlocked) LockScreen(model.lock, model::unlock) else BoxWithConstraints(Modifier.fillMaxSize()) {
                 val breadth = when { maxWidth >= 1000.dp -> Breadth.WIDE; maxWidth >= 640.dp -> Breadth.MEDIUM; else -> Breadth.COMPACT }
                 val fade = if (settings.reduceMotion) snap<Float>() else tween(220)
                 Crossfade(ui.readerOpen, animationSpec = fade, label = "reader") { reading ->

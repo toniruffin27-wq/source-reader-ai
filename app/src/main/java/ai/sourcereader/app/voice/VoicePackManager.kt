@@ -27,10 +27,13 @@ sealed interface PackState {
 }
 
 /** Installs voice packs from the APK or the network. A pack directory only appears once complete. */
-class VoicePackManager(private val context: Context) {
+class VoicePackManager(
+    private val context: Context,
+    private val download: (VoicePack) -> InputStream = { Http.open(it.url).stream },
+) {
     private val root = File(context.filesDir, "voicepacks").apply { mkdirs() }
     private val lock = Mutex()
-    private val mutableStates = MutableStateFlow(VoicePacks.all.associate { it.id to if (directory(it).isDirectory) PackState.Installed else PackState.Available })
+    private val mutableStates = MutableStateFlow(VoicePacks.english.associate { it.id to if (directory(it).isDirectory) PackState.Installed else PackState.Available })
     val states: StateFlow<Map<String, PackState>> = mutableStates.asStateFlow()
 
     init {
@@ -58,7 +61,7 @@ class VoicePackManager(private val context: Context) {
         return intact
     }
 
-    suspend fun install(pack: VoicePack) = withContext(Dispatchers.IO) {
+    suspend fun install(pack: VoicePack, onProgress: (Float) -> Unit = {}) = withContext(Dispatchers.IO) {
         lock.withLock {
             if (isInstalled(pack)) return@withLock
             set(pack, PackState.Working(0f, unpacking = pack.bundled))
@@ -66,8 +69,8 @@ class VoicePackManager(private val context: Context) {
             partial.deleteRecursively()
             try {
                 val total = pack.sizeMb * 1024L * 1024L
-                val source = if (pack.bundled) context.assets.open("voicepacks/${pack.id}.tar.bz2") else Http.open(pack.url).stream
-                source.use { unpack(it, partial, pack, total) }
+                val source = if (pack.bundled) context.assets.open("voicepacks/${pack.id}.tar.bz2") else download(pack)
+                source.use { unpack(it, partial, pack, total, onProgress) }
                 check(partial.walk().any { it.extension == "onnx" }) { "The voice pack is incomplete." }
                 File(partial, MANIFEST).writeText(partial.walk().filter(File::isFile).joinToString("\n") { "${it.length()} ${it.relativeTo(partial).path}" })
                 check(partial.renameTo(directory(pack))) { "Could not save the voice pack." }
@@ -90,11 +93,13 @@ class VoicePackManager(private val context: Context) {
         set(pack, PackState.Available)
     }
 
-    private fun CoroutineScope.unpack(source: InputStream, target: File, pack: VoicePack, total: Long) {
+    private fun CoroutineScope.unpack(source: InputStream, target: File, pack: VoicePack, total: Long, onProgress: (Float) -> Unit) {
         target.mkdirs()
         val digest = MessageDigest.getInstance("SHA-256")
         val counted = Counting(source, digest) { read ->
-            set(pack, PackState.Working((read.toFloat() / total).coerceIn(0f, 0.99f), pack.bundled))
+            val progress = (read.toFloat() / total).coerceIn(0f, 0.99f)
+            set(pack, PackState.Working(progress, pack.bundled))
+            onProgress(progress)
         }
         val buffered = BufferedInputStream(counted, 1 shl 16)
         TarArchiveInputStream(BZip2CompressorInputStream(buffered)).use { tar ->

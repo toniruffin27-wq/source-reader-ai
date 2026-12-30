@@ -97,8 +97,8 @@ object VoicePacks {
     )
 
     val signature = VoicePack(
-        SignatureVoices.PACK, "MUI and KAY", "Two cloned signature narrators, built in", ModelFamily.POCKET, "sherpa-onnx-pocket-tts-int8-2026-01-26",
-        "f4da7c7bd465f7b91e89191487fe90504396a51d6f0bcf94d0787633e2657293", 94, SignatureVoices.voices, "CC BY 4.0", bundled = true,
+        SignatureVoices.PACK, "MUI and KAY", "Two cloned signature narrators, downloaded once on demand", ModelFamily.POCKET, "sherpa-onnx-pocket-tts-int8-2026-01-26",
+        "f4da7c7bd465f7b91e89191487fe90504396a51d6f0bcf94d0787633e2657293", 94, SignatureVoices.voices, "CC BY 4.0",
     )
 
     val all: List<VoicePack> = listOf(
@@ -145,15 +145,10 @@ object VoicePacks {
         single("vits-piper-en_GB-alba-medium-int8", "alba", "Alba", "en-GB", "Scottish", F, "Soft Scottish lilt", "f7581d123ae977f64f3032bb247d4deeac8440e881d918d36fdd36d8f1030fb7", 21, "CC BY 4.0"),
         single("vits-piper-en_GB-northern_english_male-medium-int8", "rowan", "Rowan", "en-GB", "Northern English", M, "Earthy and plain-spoken", "9b2afdc8f35426f6b2739f255e67841679a52b56d19ece874a1eae208cb88ad1", 21, "CC BY-SA 4.0"),
         single("vits-piper-en_GB-jenny_dioco-medium-int8", "jenny", "Jenny", "en-GB", "Irish", F, "Friendly and bright", "db7ed4edd3c1e28b1afdecd9a77f5cb44db326f687632ffd364be513ec6a11e6", 21, "Free with credit"),
-        single("vits-piper-de_DE-thorsten-high-int8", "thorsten", "Thorsten", "de-DE", "German", M, "Clear newsreader", "cc6f0abde2b9d5811c9e692b0f625c3de2a0687383fd4a571f547e6dd0ca4823", 34, "CC0"),
-        single("vits-piper-fr_FR-siwis-medium-int8", "siwis", "Siwis", "fr-FR", "French", F, "Light and articulate", "3909cff9b3cfd4820c66aa13bf554315c82e34899c161f0b446ece372bc4b5ec", 21, "CC BY 4.0"),
-        single("vits-piper-fr_FR-tom-medium-int8", "tom-fr", "Tom", "fr-FR", "French", M, "Steady baritone", "b158f884eb4231b8dddd372c3dc506949630c992a8e48ca692a90323e8bb4e09", 21, "AGPL 3.0"),
-        single("vits-piper-es_ES-davefx-medium-int8", "dave-es", "Dave", "es-ES", "Castilian Spanish", M, "Clear and direct", "8bb8ac1cefb727caec9bd9c6c3185c673c8b42c53bd29bb25d5a7715dac37125", 21, "CC0"),
-        single("vits-piper-es_MX-claude-high-int8", "claudia", "Claudia", "es-MX", "Mexican Spanish", F, "Warm and clear", "0f9fc9c07d2e17bdc0f5f33a657addae92085da85704cb86a861e59d32f3bbfa", 21, "Apache 2.0"),
-        single("vits-piper-it_IT-paola-medium-int8", "paola", "Paola", "it-IT", "Italian", F, "Elegant and clear", "2b975ed305391c056944a4dde67ee754dd824099503a860295bb4c1d724662d8", 21, "CC0"),
-        single("vits-piper-pt_BR-faber-medium-int8", "faber", "Faber", "pt-BR", "Brazilian Portuguese", M, "Smooth baritone", "dbc8b1d7d729fd417ea78a350ed35696c928770ac93513d3f507bd4e88eee3fd", 21, "CC0"),
-        single("vits-piper-hi_IN-priyamvada-medium-int8", "priya", "Priyamvada", "hi-IN", "Hindi", F, "Melodic and clear", "2997c7bbc211e524af83dfdffe7712942f10bd76c079a526af2e09d1f36a92f2", 21, "CC BY-NC-SA 4.0, personal use"),
     )
 
     fun find(id: String): VoicePack? = all.firstOrNull { it.id == id }
+
+    /** Defense in depth: only English-tagged voices can enter the catalogue. */
+    val english: List<VoicePack> get() = all.filter { pack -> pack.voices.all { VoiceLanguages.isEnglish(it.language) } }
 }

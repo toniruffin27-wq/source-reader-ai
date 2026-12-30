@@ -108,17 +108,19 @@ class VoiceRouter(
     }
 
     private fun fallbacks(requested: VoiceProfile?): List<VoiceProfile> {
-        val offline = catalog.value.filter { it.offline && it.installed && !it.isDesigned && it.id != requested?.id && it.id != requested?.baseVoiceId && it.packId != SignatureVoices.PACK }
-        val language = requested?.language?.substringBefore('-') ?: "en"
+        val offline = catalog.value.filter {
+            it.offline && it.installed && !it.isDesigned && VoiceLanguages.isEnglish(it.language) &&
+                it.id != requested?.id && it.id != requested?.baseVoiceId && it.packId != SignatureVoices.PACK
+        }
         val register = requested?.register ?: Register.NEUTRAL
         return offline.groupBy { it.providerId }.values.mapNotNull { voices ->
-            voices.minByOrNull { (if (it.language.startsWith(language)) 0 else 2) + (if (it.register == register) 0 else 1) }
-        }.sortedBy { (if (it.language.startsWith(language)) 0 else 2) + if (it.providerId == NeuralVoiceProvider.ID) 0 else 1 }
+            voices.minByOrNull { if (it.register == register) 0 else 1 }
+        }.sortedBy { if (it.providerId == NeuralVoiceProvider.ID) 0 else 1 }
     }
 
     private fun publish() {
-        val base = catalogs.values.flatten()
-        mutableCatalog.value = designed.map { voice ->
+        val base = catalogs.values.flatten().filter { VoiceLanguages.isEnglish(it.language) }
+        mutableCatalog.value = designed.filter { VoiceLanguages.isEnglish(it.language) }.map { voice ->
             voice.copy(installed = base.any { it.id == voice.baseVoiceId && it.installed })
         } + base
     }

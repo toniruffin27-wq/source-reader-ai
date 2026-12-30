@@ -1,7 +1,10 @@
 package ai.sourcereader.app.ui
 
+import ai.sourcereader.app.AppInfo
 import ai.sourcereader.app.R
 import ai.sourcereader.app.model.DocumentRecord
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -53,6 +56,8 @@ const val APP_NAME = "Source AI Reader"
 fun HomeScreen(model: AppViewModel, breadth: Breadth, actions: ImportActions) {
     val records by model.records.collectAsStateWithLifecycle()
     val queue by model.queue.collectAsStateWithLifecycle()
+    val settings by model.settings.collectAsStateWithLifecycle()
+    val backup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { model.saveBackup(it) }
     val edge = if (breadth == Breadth.COMPACT) 12.dp else 24.dp
     Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 980.dp).fillMaxWidth().padding(horizontal = edge, vertical = 18.dp), Arrangement.spacedBy(18.dp)) {
@@ -62,6 +67,16 @@ fun HomeScreen(model: AppViewModel, breadth: Breadth, actions: ImportActions) {
             Sources(actions, breadth == Breadth.COMPACT)
             recent?.let { Continue(it, model) }
             QueueSummary(queue.documentIds.size, records.firstOrNull { it.id == queue.documentIds.firstOrNull() }, model)
+            if (!settings.uninstallNoticeSeen) {
+                GlassCard(Modifier.fillMaxWidth(), padding = 16.dp, spacing = 8.dp) {
+                    Text("Keep a backup before uninstalling", style = Type.Subheading)
+                    Text(AppInfo.UNINSTALL_NOTICE, style = Type.Small, color = LocalPalette.current.sand)
+                    FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
+                        GoldButton("Export backup", { backup.launch("source-ai-reader-backup.json") }, icon = R.drawable.ic_export, finish = Finish.BURNISHED, compact = true)
+                        GoldButton("Dismiss", model::dismissUninstallNotice, finish = Finish.BURNISHED, compact = true)
+                    }
+                }
+            }
         }
     }
 }

@@ -2,6 +2,7 @@ package ai.sourcereader.app.ingest
 
 import ai.sourcereader.app.clean.TextCleaner
 import ai.sourcereader.app.model.BlockKind
+import ai.sourcereader.app.voice.VoiceLanguages
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -97,10 +98,14 @@ class ReadersTest {
     }
 
     @Test
-    fun languageIsGuessedFromCommonWords() {
-        assertEquals("de", LanguageGuess.guess("Der Mond ist aufgegangen und die Lampen sind nicht mehr zu sehen, mit dem Meer."))
-        assertEquals("fr", LanguageGuess.guess("Le soleil est dans le ciel et les lampes sont pour la nuit."))
-        assertEquals("en", LanguageGuess.guess("anything", "en-GB"))
+    fun importedDocumentsUseEnglishVoicesOnly() {
+        assertEquals("en", VoiceLanguages.normalize("de-DE"))
+        assertEquals("en", VoiceLanguages.normalize("fr-FR"))
+        assertEquals("en", VoiceLanguages.normalize("en-GB"))
+        assertTrue(VoiceLanguages.isEnglish("en-US"))
+        assertTrue(VoiceLanguages.isEnglish("en_GB"))
+        assertFalse(VoiceLanguages.isEnglish("de-DE"))
+        assertFalse(VoiceLanguages.isEnglish("fr"))
     }
 
     @Test

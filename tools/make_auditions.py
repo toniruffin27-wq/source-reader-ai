@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Records the packaged audition clip for every voice in VoicePacks.kt.
+"""Records the packaged audition clip for every English voice in VoicePacks.kt.
 
 Needs: pip install sherpa-onnx==1.13.8 numpy soundfile, plus ffmpeg.
 Run from the repository root: python3 tools/make_auditions.py [work-directory] [pack-id]
@@ -22,12 +22,6 @@ SOURCE = (ROOT / "app/src/main/java/ai/sourcereader/app/voice/VoicePacks.kt").re
 RELEASE = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/"
 LINES = {
     "en": "The sun slipped behind the hills, and the whole valley turned to gold.",
-    "de": "Die Sonne sank hinter die Hügel, und das ganze Tal wurde zu Gold.",
-    "fr": "Le soleil glissa derrière les collines, et toute la vallée devint d'or.",
-    "es": "El sol se escondió tras las colinas, y todo el valle se volvió de oro.",
-    "it": "Il sole scivolò dietro le colline, e tutta la valle diventò d'oro.",
-    "pt": "O sol escorregou por trás das colinas, e todo o vale virou ouro.",
-    "hi": "सूरज पहाड़ियों के पीछे छिप गया, और पूरी घाटी सुनहरी हो गई।",
 }
 
 

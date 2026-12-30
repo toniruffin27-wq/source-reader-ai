@@ -46,14 +46,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.launch
 
 private enum class VoiceTab(val label: String) { CATALOGUE("Catalogue"), DESIGN("Voice design"), ENGINES("Engines") }
 
 fun describe(voice: VoiceProfile): String = listOf(
-    if (voice.isDesigned) "Your design" else voice.accent.ifBlank { Locale.forLanguageTag(voice.language).displayLanguage }, voice.timbre, voice.pace, voice.emotionalRange,
+    if (voice.isDesigned) "Your design" else voice.accent.ifBlank { "English" }, voice.timbre, voice.pace, voice.emotionalRange,
 ).filter(String::isNotBlank).joinToString(" · ")
 
 @Composable
@@ -99,14 +98,12 @@ private fun Catalogue(model: AppViewModel, padding: PaddingValues, onEdit: (Voic
     var register by rememberSaveable { mutableStateOf<Register?>(null) }
     var pace by rememberSaveable { mutableStateOf<String?>(null) }
     var range by rememberSaveable { mutableStateOf<String?>(null) }
-    var language by rememberSaveable { mutableStateOf<String?>(null) }
     var readyOnly by rememberSaveable { mutableStateOf(false) }
     var favorites by rememberSaveable { mutableStateOf(false) }
     val terms = query.lowercase().split(' ').filter(String::isNotBlank)
-    fun languageName(voice: VoiceProfile) = Locale.forLanguageTag(voice.language).displayLanguage
     val shown = catalog.filter { voice ->
-        terms.all { it in voice.searchText || it in languageName(voice).lowercase() } && (register == null || voice.register == register) && (pace == null || voice.pace == pace) &&
-            (range == null || voice.emotionalRange == range) && (language == null || languageName(voice) == language) && (!readyOnly || voice.installed) && (!favorites || voice.id in settings.favoriteVoices)
+        terms.all { it in voice.searchText } && (register == null || voice.register == register) && (pace == null || voice.pace == pace) &&
+            (range == null || voice.emotionalRange == range) && (!readyOnly || voice.installed) && (!favorites || voice.id in settings.favoriteVoices)
     }.sortedBy { if (it.id == settings.narratorId) 0 else if (it.isDesigned) 1 else if (it.installed && it.providerId == NeuralVoiceProvider.ID) 2 else if (!it.installed) 3 else 4 }
     val signature = SignatureVoices.ids.mapNotNull { id -> catalog.firstOrNull { it.id == id } }
     val others = shown.filter { it.id !in SignatureVoices.ids }
@@ -119,7 +116,7 @@ private fun Catalogue(model: AppViewModel, padding: PaddingValues, onEdit: (Voic
         item(span = { GridItemSpan(maxLineSpan) }) {
             GlassCard(Modifier.fillMaxWidth().padding(top = 10.dp), padding = 16.dp, spacing = 12.dp) {
                 SectionTitle("All voices")
-                GoldField(query, { query = it }, "Search by accent, timbre, pace, language or range", Modifier.widthIn(max = 620.dp), "deep British storyteller")
+                GoldField(query, { query = it }, "Search by accent, timbre, pace or range", Modifier.widthIn(max = 620.dp), "deep British storyteller")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     GoldChip("Ready to use", readyOnly, { readyOnly = !readyOnly }, icon = R.drawable.ic_check)
                     GoldChip("Favourites", favorites, { favorites = !favorites }, icon = R.drawable.ic_bookmark)
@@ -127,7 +124,6 @@ private fun Catalogue(model: AppViewModel, padding: PaddingValues, onEdit: (Voic
                     GoldChip("Masculine", register == Register.MASCULINE, { register = if (register == Register.MASCULINE) null else Register.MASCULINE })
                     listOf("Unhurried", "Measured", "Conversational", "Brisk").forEach { GoldChip(it, pace == it, { pace = if (pace == it) null else it }) }
                     listOf("Expressive", "Balanced", "Even").forEach { GoldChip(it, range == it, { range = if (range == it) null else it }) }
-                    catalog.map(::languageName).distinct().sorted().take(16).forEach { GoldChip(it, language == it, { language = if (language == it) null else it }) }
                 }
                 Text("${others.size} voices", style = Type.Small, color = LocalPalette.current.ivory)
                 audition.problem?.let { Text(it, color = Rose.Alarm) }
@@ -139,7 +135,7 @@ private fun Catalogue(model: AppViewModel, padding: PaddingValues, onEdit: (Voic
         }
         if (shown.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { EmptyNote("No voice matches all of that", "Remove a filter, or describe the voice you want under Voice design.") }
         item(span = { GridItemSpan(maxLineSpan) }) { GlassCard(Modifier.fillMaxWidth().padding(top = 10.dp), padding = 14.dp) { SectionTitle("Voice packs", detail = "Open-weight models, downloaded once from their public release page.") } }
-        items(VoicePacks.all, key = { "pack-${it.id}" }) { PackCard(it, packStates[it.id] ?: PackState.Available, model) }
+        items(VoicePacks.english, key = { "pack-${it.id}" }) { PackCard(it, packStates[it.id] ?: PackState.Available, model) }
     }
 }
 
@@ -347,7 +343,7 @@ private fun EndpointDialog(initial: SpeechEndpoint, model: AppViewModel, onDismi
         GoldSegments(EndpointProtocol.entries.map { it to it.label }, draft.protocol, { draft = draft.copy(protocol = it) })
         Text(draft.protocol.description, style = Type.Small, color = LocalPalette.current.sand)
         GoldField(draft.name, { draft = draft.copy(name = it) }, "Name", placeholder = "Study computer")
-        GoldField(draft.url, { draft = draft.copy(url = it.trim()) }, "Address", placeholder = "http://192.168.1.20:8880")
+        GoldField(draft.url, { draft = draft.copy(url = it.trim()) }, "Address", placeholder = "http://127.0.0.1:8880")
         GoldField(draft.token, { draft = draft.copy(token = it.trim()) }, "Access token, if it needs one", secret = true)
         if (draft.protocol == EndpointProtocol.SPEECH_API) GoldField(draft.model, { draft = draft.copy(model = it.trim()) }, "Model name, if it needs one")
         LabelledSlider("Most requests in a minute", draft.requestsPerMinute.toFloat(), "${draft.requestsPerMinute}", 5f..240f, { draft = draft.copy(requestsPerMinute = it.toInt()) })

@@ -4,7 +4,11 @@ import ai.sourcereader.app.clean.DocumentAssembler
 import ai.sourcereader.app.clean.TextCleaner
 import ai.sourcereader.app.data.AudioCache
 import ai.sourcereader.app.data.LibraryStore
+import ai.sourcereader.app.data.SecureSecrets
 import ai.sourcereader.app.data.SettingsStore
+import ai.sourcereader.app.ecosystem.EcoIssueReporter
+import ai.sourcereader.app.ecosystem.EcoNotify
+import ai.sourcereader.app.lock.LockStore
 import ai.sourcereader.app.ingest.DocumentImporter
 import ai.sourcereader.app.ingest.MarkdownReader
 import ai.sourcereader.app.model.DocumentRecord
@@ -37,6 +41,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -44,6 +49,10 @@ import kotlinx.coroutines.withContext
 /** Wires the modules together. One instance lives as long as the process, so narration outlives the screen. */
 class AppGraph(private val context: Context) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val notify = EcoNotify(context)
+    val secrets = SecureSecrets(context)
+    val issues = EcoIssueReporter(context, scope, { secrets.githubPat() }, BuildConfig.VERSION_NAME, notify = notify)
+    val lock = LockStore(context, onLockout = { remaining -> notify.lockout(remaining) })
     val settings = SettingsStore(context, scope)
     val library = LibraryStore(context, scope)
     val importer = DocumentImporter(context) { settings.settings.value }
@@ -79,7 +88,13 @@ class AppGraph(private val context: Context) {
             // Unpacking takes a few seconds, so it starts before anyone presses play.
             runCatching { packs.install(VoicePacks.bundled) }
             router.refresh(NeuralVoiceProvider.ID)
-            runCatching { packs.install(VoicePacks.signature) }
+            // MUI and KAY are downloaded on demand, so the installed APK stays small.
+        }
+        scope.launch {
+            while (true) {
+                runCatching { issues.flush() }
+                delay(60_000)
+            }
         }
         scope.launch { settings.settings.map { it.designedVoices }.distinctUntilChanged().collect(router::setDesignedVoices) }
         scope.launch {

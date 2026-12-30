@@ -32,13 +32,13 @@ jobs:
           SCREENSHOTS: ${{ github.workspace }}/app/build/screenshots
       - name: Voice bridge tests
         run: node --test server/test/*.test.mjs
-      - name: Lint and build
-        run: ./gradlew --no-daemon lintDebug assembleRelease
-      - name: Upload APKs
+      - name: Lint and debug build
+        run: ./gradlew --no-daemon lintDebug assembleDebug
+      - name: Upload debug APK
         uses: actions/upload-artifact@v7
         with:
-          name: source-ai-reader-apks
-          path: app/build/outputs/apk/release/*.apk
+          name: source-ai-reader-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
       - name: Upload screenshots and test report
         if: always()
@@ -49,9 +49,48 @@ jobs:
             app/build/screenshots
             app/build/reports/tests
 
+  release-build:
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    needs: build-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-35 build-tools;35.0.0
+      - name: Decode release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SOURCE_READER_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Missing SOURCE_READER_KEYSTORE_BASE64. Release builds require signing secrets; see docs/release-signing.md."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "SOURCE_READER_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+      - name: Build signed release APKs
+        run: ./gradlew --no-daemon assembleRelease
+        env:
+          SOURCE_READER_KEYSTORE_PASSWORD: ${{ secrets.SOURCE_READER_KEYSTORE_PASSWORD }}
+          SOURCE_READER_KEY_ALIAS: ${{ secrets.SOURCE_READER_KEY_ALIAS }}
+          SOURCE_READER_KEY_PASSWORD: ${{ secrets.SOURCE_READER_KEY_PASSWORD }}
+      - name: Upload signed release APKs
+        uses: actions/upload-artifact@v7
+        with:
+          name: source-ai-reader-apks
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build-test
+    needs: release-build
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -68,4 +107,4 @@ jobs:
           mv apks/app-universal-release.apk source-ai-reader-universal.apk
           gh release create "$GITHUB_REF_NAME" source-ai-reader.apk source-ai-reader-universal.apk \
             --repo "$GITHUB_REPOSITORY" --verify-tag --title "Source AI Reader ${GITHUB_REF_NAME#v}" \
-            --notes "Most tablets and phones need source-ai-reader.apk. If Android says it is not compatible, use source-ai-reader-universal.apk. If an earlier version is installed and Android refuses the update, uninstall it first; that erases its library."
+            --notes "Most tablets and phones need source-ai-reader.apk. If Android says it is not compatible, use source-ai-reader-universal.apk. Uninstalling deletes the library, notes and saved audio; export a backup first. If an earlier version is installed and Android refuses the update, uninstall it first; that erases its library."

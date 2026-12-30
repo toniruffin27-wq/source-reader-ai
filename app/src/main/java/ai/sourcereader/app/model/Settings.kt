@@ -74,6 +74,7 @@ data class ReaderSettings(
     val openAlexKey: String = "",
     val semanticScholarKey: String = "",
     val seededWelcome: Boolean = false,
+    val uninstallNoticeSeen: Boolean = false,
 ) {
     companion object {
         const val DEFAULT_NARRATOR = "neural:kitten-nano/4"

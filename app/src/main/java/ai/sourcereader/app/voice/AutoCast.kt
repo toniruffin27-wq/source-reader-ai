@@ -9,9 +9,9 @@ import ai.sourcereader.app.model.VoiceProfile
 object AutoCast {
     fun assign(detected: List<CharacterMapping>, current: List<CharacterMapping>, narratorId: String, catalog: List<VoiceProfile>): List<CharacterMapping> {
         val narrator = catalog.firstOrNull { it.id == narratorId }
-        val language = narrator?.language?.substringBefore('-') ?: "en"
-        val pool = catalog.filter { it.installed && it.offline && !it.isDesigned && it.language.startsWith(language) && it.id != narratorId && it.id != narrator?.baseVoiceId }
-            .sortedBy { if (it.providerId == NeuralVoiceProvider.ID) 0 else 1 }
+        val pool = catalog.filter {
+            it.installed && it.offline && !it.isDesigned && VoiceLanguages.isEnglish(it.language) && it.id != narratorId && it.id != narrator?.baseVoiceId
+        }.sortedBy { if (it.providerId == NeuralVoiceProvider.ID) 0 else 1 }
         val manual = current.filter { !it.automatic }.associateBy { it.name }
         val used = manual.values.mapNotNull { it.voiceId }.toMutableList()
 

@@ -1,8 +1,10 @@
 package ai.sourcereader.app
 
+import ai.sourcereader.app.ecosystem.EcoNotify
 import ai.sourcereader.app.ui.AppViewModel
 import ai.sourcereader.app.ui.SourceReaderScreen
 import ai.sourcereader.app.widget.ReaderWidgets
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -10,6 +12,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.viewmodel.initializer
@@ -17,11 +20,13 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 
 class MainActivity : ComponentActivity() {
     internal val model: AppViewModel by viewModels { viewModelFactory { initializer { AppViewModel(application) } } }
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.light(0, 0), SystemBarStyle.light(0, 0))
         super.onCreate(savedInstanceState)
         setContent { SourceReaderScreen(model) }
+        EcoNotify.askOnce(this) { notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }
         if (savedInstanceState == null) receive(intent)
     }
 

@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Private-network voice servers rarely have certificates and cannot be listed here by address range.
-     Http.requireAllowed() limits plain HTTP to loopback, LAN and VPN addresses on every request and redirect. -->
-<network-security-config xmlns:tools="http://schemas.android.com/tools">
-    <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration" />
+<!-- Remote traffic must be HTTPS. Plain HTTP is limited to loopback for local Ollama and server tests. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
 </network-security-config>

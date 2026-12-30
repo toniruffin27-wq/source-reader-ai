@@ -20,8 +20,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
 import org.json.JSONArray
 import org.json.JSONObject
+
+@Serializable
+data class BackupDocument(val record: DocumentRecord, val content: DocumentContent)
+
+@Serializable
+data class LibraryBackup(val version: Int = 1, val exportedAt: Long, val documents: List<BackupDocument>)
 
 /**
  * The library. Each document has its own folder holding a small `record.json` that changes often
@@ -51,6 +59,14 @@ class LibraryStore(private val context: Context, private val scope: CoroutineSco
 
     suspend fun content(id: String): DocumentContent = withContext(Dispatchers.IO) {
         Http.json.decodeFromString<DocumentContent>(File(File(root, id), CONTENT).readText())
+    }
+
+    /** One JSON file with every record, note and document, offered before uninstall. */
+    suspend fun exportBackup(): String = withContext(Dispatchers.IO) {
+        val documents = records.value.mapNotNull { record ->
+            runCatching { BackupDocument(record, Http.json.decodeFromString<DocumentContent>(File(File(root, record.id), CONTENT).readText())) }.getOrNull()
+        }
+        Http.json.encodeToString(LibraryBackup(exportedAt = System.currentTimeMillis(), documents = documents))
     }
 
     suspend fun add(record: DocumentRecord, content: DocumentContent) = withContext(writer) {

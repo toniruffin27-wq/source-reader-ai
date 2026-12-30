@@ -59,12 +59,14 @@ class ResearchTest {
     }
 
     @Test
-    fun plainHttpIsOnlyForTheHomeNetwork() {
-        listOf("http://192.168.1.4:8880", "http://10.0.2.2", "http://localhost:1", "http://studio.local", "http://100.100.1.1", "https://example.org").forEach { Http.requireAllowed(URL(it)) }
-        listOf("http://example.org", "http://8.8.8.8", "http://172.32.0.1", "ftp://192.168.1.4", "http://192.168.1.4.evil.com").forEach { address ->
+    fun plainHttpIsOnlyForLoopback() {
+        listOf("http://127.0.0.1:8880", "http://localhost:1", "http://[::1]:11434", "https://example.org").forEach { Http.requireAllowed(URL(it)) }
+        listOf("http://192.168.1.4:8880", "http://10.0.2.2", "http://studio.local", "http://100.100.1.1", "http://example.org", "http://8.8.8.8", "http://172.32.0.1", "ftp://192.168.1.4", "http://192.168.1.4.evil.com").forEach { address ->
             assertThrows(address, IllegalArgumentException::class.java) { Http.requireAllowed(URL(address)) }
         }
-        assertTrue(Http.isPrivateHost("172.16.0.9"))
-        assertFalse(Http.isPrivateHost("11.0.0.1"))
+        assertTrue(Http.isLoopbackHost("127.0.0.1"))
+        assertTrue(Http.isLoopbackHost("localhost"))
+        assertFalse(Http.isLoopbackHost("172.16.0.9"))
+        assertFalse(Http.isLoopbackHost("11.0.0.1"))
     }
 }

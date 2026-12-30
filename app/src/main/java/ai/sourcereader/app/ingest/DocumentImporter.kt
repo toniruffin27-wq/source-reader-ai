@@ -14,6 +14,7 @@ import ai.sourcereader.app.model.ReaderSettings
 import ai.sourcereader.app.model.SourceKind
 import ai.sourcereader.app.research.FullText
 import ai.sourcereader.app.research.ResearchResult
+import ai.sourcereader.app.voice.VoiceLanguages
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -170,7 +171,7 @@ class DocumentImporter(private val context: Context, private val settings: () ->
                 source = kind,
                 url = link,
                 citation = citation,
-                language = LanguageGuess.guess(content.text, language),
+                language = VoiceLanguages.ENGLISH,
                 excerpt = content.text.substring(body.start, minOf(body.end, body.start + 260)),
                 wordCount = DocumentAssembler.countWords(content.text),
                 chapterCount = content.chapters.size,

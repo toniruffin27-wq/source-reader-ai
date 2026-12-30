@@ -30,7 +30,7 @@ class NeuralVoiceProvider(private val packs: VoicePackManager) : VoiceProvider {
     private val references = mutableMapOf<Int, Pcm>()
 
     /** The bundled pack counts as installed from the start; speaking simply waits for it to unpack. */
-    override suspend fun catalog(): List<VoiceProfile> = VoicePacks.all.flatMap { it.profiles(it.bundled || packs.isInstalled(it)) }
+    override suspend fun catalog(): List<VoiceProfile> = VoicePacks.english.flatMap { it.profiles(it.bundled || packs.isInstalled(it)) }
 
     override suspend fun synthesize(request: SpeechRequest): SpeechResult = withContext(Dispatchers.Default) {
         lock.withLock {

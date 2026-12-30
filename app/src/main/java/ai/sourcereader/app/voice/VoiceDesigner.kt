@@ -101,12 +101,12 @@ object VoiceDesigner {
             }
         }
 
-        val base = catalog.filter { it.installed && !it.isDesigned }.maxByOrNull { voice ->
+        val base = catalog.filter { it.installed && !it.isDesigned && VoiceLanguages.isEnglish(it.language) }.maxByOrNull { voice ->
             val text = "${voice.timbre} ${voice.pace} ${voice.emotionalRange} ${voice.accent}".lowercase()
             var score = wanted.entries.sumOf { (word, weight) -> if (word in text) (if (word in accents) 6.0 else 1.0) * weight else 0.0 }
             if (register != null && voice.register == register) score += 5.0
             if (voice.providerId == NeuralVoiceProvider.ID) score += 2.5
-            if (voice.language.startsWith("en")) score += 0.5
+            score += 0.5
             score
         }
         return VoiceDesign(

@@ -80,14 +80,16 @@ sequenceDiagram
 app/src/main/java/ai/sourcereader/app/
   AppGraph.kt        Builds and connects everything below
   model/             Data schemas and settings
-  ingest/            Importers for each format, reader mode, OCR, language guess
+  ingest/            Importers for each format, reader mode and OCR
   clean/             TextCleaner, SentenceSplitter, DocumentAssembler, optional model client
   research/          Search connectors and result merging
   speech/            Attribution, markup, normalising, pronunciation, NarrationPlan
   voice/             VoiceProvider, VoiceRouter, three modules, voice packs, design, casting
   audio/             PCM and WAV, signal processing, aligner, encoder and decoder
   playback/          Renderer, timeline, player, media service, export, auditions
-  data/              Library, settings, audio cache, HTTP
+  data/              Library, settings, audio cache, HTTP, Keystore secrets
+  ecosystem/         IssueEvent, outbox, GitHub Issues reporter, notification helper
+  lock/              PBKDF2 PIN rules and persistent lockout store
   ui/                Rose-gold tokens, wallpaper, lock screen, components, screens
 app/src/main/assets/voices/      Reference recordings for MUI and KAY
 app/src/main/assets/auditions/   A recorded sample of every catalogue voice
@@ -152,11 +154,11 @@ The optional language model receives numbered blocks and returns numbers. It has
 
 `VoiceProvider` has two required functions, `catalog` and `synthesize`. Everything else is shared, so a new engine is one class passed to `VoiceRouter.register`, which can happen while the app is running.
 
-When a voice fails, the router tries one matching offline voice from each module, preferring the same language and register. A server that fails twice rests for 45 seconds. The reader sees which voice stood in and why.
+The reader is English-only, so the router drops non-English voices before they reach the UI. When a voice fails, the router tries one matching offline English voice from each module, preferring the same register. A server that fails twice rests for 45 seconds. The reader sees which voice stood in and why.
 
 ### MUI and KAY
 
-`SignatureVoices` defines the two built-in narrators. Both reference recordings were supplied by their creator. Pocket TTS, bundled in the APK, clones each one on the device. `SignatureVoices.prepare` removes quotation marks and spells out numbers, and `pieces` breaks long sentences into shorter clauses. `NeuralVoiceProvider` caps the length of each generation, retries with another seed when a take is silent, too short, too long or has a long gap, shortens long internal pauses, and applies speed afterwards. If cloning fails, the router falls back to another offline voice. `AutoCast.duet` casts a whole document with only these two.
+`SignatureVoices` defines the two cloned narrators. Both reference recordings were supplied by their creator. The Pocket TTS pack is downloaded on demand, then clones each narrator on the device. `SignatureVoices.prepare` removes quotation marks and spells out numbers, and `pieces` breaks long sentences into shorter clauses. `NeuralVoiceProvider` caps the length of each generation, retries with another seed when a take is silent, too short, too long or has a long gap, shortens long internal pauses, and applies speed afterwards. If cloning fails, the router falls back to another offline voice. `AutoCast.duet` casts a whole document with only these two.
 
 ### Aligner
 
@@ -174,15 +176,17 @@ Each sentence is one item in a sliding window of 60. The player asks for a sente
 |---|---|
 | Endpoint requests per minute, characters per day | `QuotaGuard` refuses locally and an offline voice continues |
 | Server unreachable or returning errors | Stand-in voice, then a 45-second rest |
-| Damaged or incomplete voice pack | File sizes are checked before loading; the pack is offered again |
+| Damaged or incomplete voice pack | SHA-256 is checked during download, file sizes are checked before loading; the pack is offered again |
+| Issue report with no PAT or no network | Kept in the local outbox; retry 1m, 5m, 15m, then 1h; one warning per fingerprint |
+| Failed PIN attempts | Persisted in SharedPreferences; 5 failures → 30s lock, then longer; never reset by restart |
 | Audio cache full (1 GB by default) | Least recently played sentences are removed |
 | A search source is busy | The others still answer, and the busy one is named |
 | A pronunciation pattern that runs too long | Abandoned after 60 ms and the text is read as written |
-| Plain HTTP to a public address | Refused |
+| Plain HTTP to a non-loopback address | Refused; only 127.0.0.1, localhost and ::1 are allowed |
 
 ## Configuration
 
-The app needs none. Everything adjustable is in Settings and stored in `ReaderSettings`. The optional bridge reads [`server/.env.example`](../server/.env.example), and presets follow [`voice-presets.example.json`](../server/voice-presets.example.json). A preset's `settings` object is sent to your engine unchanged when `OPEN_TTS_DIALECT=aligned`.
+The app needs no account or paid key. Everything adjustable is in Settings. Reading preferences are stored in `ReaderSettings`; the optional GitHub PAT is kept separately in Android Keystore-backed encrypted storage. The shared issue contract is in [`docs/ecosystem/schemas.json`](ecosystem/schemas.json). The optional bridge reads [`server/.env.example`](../server/.env.example), and presets follow [`voice-presets.example.json`](../server/voice-presets.example.json). A preset's `settings` object is sent to your engine unchanged when `OPEN_TTS_DIALECT=aligned`.
 
 | Bridge route | Token | Purpose |
 |---|---|---|
@@ -213,6 +217,11 @@ Every rail, card, field and control is drawn by `stamp` in `ui/Theme.kt`, which 
 | Scrubbing at 3× and 4× | `PlaybackTest` |
 | Speed without pitch change, alignment | `AudioTest` |
 | Fallback, quotas, hot swapping | `VoiceTest`, `EndpointTest` |
+| English-only catalogue and router filter | `EnglishOnlyVoiceTest`, `VoiceTest` |
+| Issue protocol, outbox retry, GitHub labels, redaction | `EcosystemProtocolTest`, `EcoIssueReporterTest` |
+| PIN upgrade, PBKDF2 and persistent lockout | `LockPolicyTest`, `LockStoreTest` |
+| Voice pack SHA-256 failure | `VoicePackDownloadTest`, `VoicePackTest` |
+| Version, signing and loopback-only network rules | `VersionConsistencyTest`, `NetworkPolicyTest` |
 | Every screen opens and works | `InterfaceTest` |
 
 `RealVoiceTest` speaks a story with the real models. It needs the desktop speech runtime, so it is skipped unless `REAL_VOICE_LIB` is set. `tools/check_alignment.py` then compares the highlights with what a speech recogniser hears.

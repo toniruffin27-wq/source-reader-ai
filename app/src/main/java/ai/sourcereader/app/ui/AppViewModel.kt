@@ -2,6 +2,7 @@ package ai.sourcereader.app.ui
 
 import ai.sourcereader.app.SourceReaderApplication
 import ai.sourcereader.app.ingest.ImportedDocument
+import ai.sourcereader.app.lock.LockPolicy
 import ai.sourcereader.app.model.Annotation
 import ai.sourcereader.app.model.AnnotationKind
 import ai.sourcereader.app.model.CharacterMapping
@@ -54,6 +55,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val packs = graph.packs
     val router = graph.router
     val cache = graph.cache
+    val lock = graph.lock
     val records = graph.library.records
     val queue = graph.library.queue
     val settings: StateFlow<ReaderSettings> = graph.settings.settings
@@ -61,7 +63,43 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Whether the PIN has been entered since the app was opened. */
     var unlocked by mutableStateOf(false)
+    /** Only whether a token exists is kept in UI state; the token itself stays in Keystore-backed storage. */
+    var hasGithubPat by mutableStateOf(graph.secrets.githubPat().isNotBlank())
+        private set
     private var leftAt = 0L
+
+    fun unlock(legacyPin: Boolean) {
+        unlocked = true
+        if (legacyPin) say("Your PIN is still 4 digits. Set a 6+ digit PIN in Settings to upgrade it.", "Settings") { show(Screen.SETTINGS) }
+    }
+
+    fun saveGithubPat(value: String): Boolean {
+        val saved = graph.secrets.saveGithubPat(value)
+        if (saved) {
+            hasGithubPat = value.trim().isNotBlank()
+            graph.scope.launch { runCatching { graph.issues.flush() } }
+            say(if (!hasGithubPat) "GitHub access removed." else "GitHub access saved in the Android Keystore.")
+        } else {
+            say("Could not store GitHub access securely on this tablet.")
+        }
+        return saved
+    }
+
+    fun changePin(current: String, fresh: String, confirm: String): String? {
+        if (fresh != confirm) return "The new PINs do not match."
+        if (!LockPolicy.validNewPin(fresh)) return "Use 6 to 12 digits."
+        if (!lock.verifyCurrent(current)) return "The current PIN is not right."
+        return runCatching { lock.setPin(fresh); null }.getOrElse { it.message ?: "Could not save the PIN." }
+    }
+
+    fun dismissUninstallNotice() = updateSettings { it.copy(uninstallNoticeSeen = true) }
+
+    fun flushIssues() {
+        graph.scope.launch {
+            val sent = runCatching { graph.issues.flush() }.getOrDefault(0)
+            say(if (sent > 0) "Sent $sent issue ${if (sent == 1) "report" else "reports"}." else "No due issue reports could be sent yet.")
+        }
+    }
 
     fun left() { leftAt = android.os.SystemClock.elapsedRealtime() }
 
@@ -151,9 +189,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                say(failure.message ?: "That could not be added.")
+                val message = failure.message ?: "That could not be added."
+                say(message)
+                graph.issues.report(
+                    severity = "error", category = if (failure is java.io.IOException) "network" else "runtime", code = "IMPORT_FAILED",
+                    message = message, screen = ui.value.screen.label, operation = "import",
+                )
             } catch (memory: OutOfMemoryError) {
                 say("That document is too large for this tablet's memory.")
+                graph.issues.report("error", "runtime", "IMPORT_OUT_OF_MEMORY", "Document import ran out of memory.", screen = ui.value.screen.label, operation = "import")
             } finally {
                 mutableUi.update { it.copy(working = null) }
             }
@@ -278,13 +322,26 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         packJobs[pack.id]?.cancel()
         packJobs[pack.id] = graph.scope.launch {
             try {
-                packs.install(pack)
+                val notificationId = NOTIFY_PACK + pack.id.hashCode()
+                graph.notify.status(notificationId, "Downloading ${pack.title}.")
+                var lastPercent = -1
+                packs.install(pack) { progress ->
+                    val percent = (progress * 100).toInt()
+                    if (percent >= lastPercent + 10) {
+                        lastPercent = percent
+                        graph.notify.packProgress(notificationId, "Downloading ${pack.title}", percent)
+                    }
+                }
                 router.refresh(ai.sourcereader.app.voice.NeuralVoiceProvider.ID)
                 say("${pack.title} is ready.")
+                graph.notify.status(NOTIFY_PACK + pack.id.hashCode(), "${pack.title} is ready to use offline.", done = true)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                say(failure.message ?: "The download did not finish.")
+                val message = failure.message ?: "The download did not finish."
+                say(message)
+                graph.notify.issueError(NOTIFY_PACK + pack.id.hashCode(), "${pack.title} could not be installed. Open the app to try again.")
+                graph.issues.report("error", "network", "VOICE_PACK_INSTALL_FAILED", message, screen = "voices", operation = "installPack")
             }
         }
     }
@@ -316,6 +373,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (failure: Exception) {
+        graph.issues.report("warning", "network", "ENDPOINT_TEST_FAILED", failure.message ?: "Voice server did not answer.", screen = "voices", operation = "testEndpoint")
         Result.failure(failure)
     }
 
@@ -398,7 +456,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                say(failure.message ?: "The audio could not be exported.")
+                val message = failure.message ?: "The audio could not be exported."
+                say(message)
+                graph.issues.report("error", "runtime", "EXPORT_FAILED", message, screen = "reader", operation = "export")
             } finally {
                 mutableUi.update { it.copy(export = null) }
             }
@@ -421,6 +481,25 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Writes a JSON backup the reader can keep before uninstalling the app. */
+    fun saveBackup(target: Uri?) {
+        if (target == null) return
+        viewModelScope.launch {
+            try {
+                val json = graph.library.exportBackup()
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    getApplication<Application>().contentResolver.openOutputStream(target)?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                        ?: error("Could not open that file.")
+                }
+                say("Library backup saved.")
+            } catch (failure: Exception) {
+                val message = failure.message ?: "The backup could not be saved."
+                say(message)
+                graph.issues.report("error", "runtime", "BACKUP_FAILED", message, screen = "settings", operation = "saveBackup")
+            }
+        }
+    }
+
     fun clearAudio() {
         player.pause()
         cache.clear()
@@ -428,4 +507,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // endregion
+
+    private companion object {
+        const val NOTIFY_PACK = 5200
+    }
 }

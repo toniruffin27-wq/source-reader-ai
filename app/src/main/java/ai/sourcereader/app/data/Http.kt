@@ -18,29 +18,25 @@ class HttpResponse(val url: URL, val contentType: String, val stream: InputStrea
 
 /** One small client for everything, so the transport rules live in one place. */
 object Http {
-    private const val AGENT = "SourceAIReader/1.0 (Android; open-source reading app)"
+    private const val AGENT = "SourceAIReader/${ai.sourcereader.app.AppInfo.VERSION_NAME} (Android; open-source reading app)"
     private const val MAX_REDIRECTS = 6
 
     val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; coerceInputValues = true; explicitNulls = false }
 
-    /** Plain HTTP is allowed only for machines on the reader's own network. */
+    /** Plain HTTP is allowed only for loopback: 127.0.0.1, localhost and ::1. All remote traffic is HTTPS. */
     fun requireAllowed(url: URL) {
         val host = url.host.orEmpty()
         require(host.isNotBlank() && url.userInfo == null) { "That web address is not valid." }
         when (url.protocol.lowercase()) {
             "https" -> Unit
-            "http" -> require(isPrivateHost(host)) { "Use an https:// address. Plain http:// works only for devices on your own network." }
+            "http" -> require(isLoopbackHost(host)) { "Use an https:// address. Plain http:// works only for 127.0.0.1 or localhost." }
             else -> throw IllegalArgumentException("Only web addresses are supported.")
         }
     }
 
-    fun isPrivateHost(host: String): Boolean {
+    fun isLoopbackHost(host: String): Boolean {
         val name = host.trim('[', ']').lowercase()
-        if (name == "localhost" || name.endsWith(".local") || name.endsWith(".lan") || name == "::1") return true
-        val parts = name.split('.').map { it.toIntOrNull() ?: return false }
-        if (parts.size != 4 || parts.any { it !in 0..255 }) return false
-        return parts[0] == 127 || parts[0] == 10 || parts[0] == 192 && parts[1] == 168 || parts[0] == 172 && parts[1] in 16..31 ||
-            parts[0] == 169 && parts[1] == 254 || parts[0] == 100 && parts[1] in 64..127
+        return name == "localhost" || name == "127.0.0.1" || name == "::1"
     }
 
     fun parse(value: String): URL {

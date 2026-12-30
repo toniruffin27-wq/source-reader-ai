@@ -41,7 +41,8 @@ class DeviceVoiceProvider(private val context: Context) : VoiceProvider {
     override suspend fun catalog(): List<VoiceProfile> = lock.withLock {
         val voices = withContext(Dispatchers.IO) { engine().voices.orEmpty() }
         voices.filterNot { it.isNetworkConnectionRequired || TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED in it.features.orEmpty() }
-            .sortedWith(compareBy({ it.locale.displayLanguage }, { -it.quality }, { it.name }))
+            .filter { it.locale.language.equals("en", ignoreCase = true) }
+            .sortedWith(compareBy({ it.locale.displayCountry }, { -it.quality }, { it.name }))
             .groupBy { it.locale }
             .flatMap { (locale, group) -> group.mapIndexed { index, voice -> profile(voice, locale.displayLanguage + " " + (index + 1)) } }
     }

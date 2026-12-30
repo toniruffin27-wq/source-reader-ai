@@ -8,6 +8,7 @@ import ai.sourcereader.app.model.VoiceProfile
 import ai.sourcereader.app.model.VoiceTone
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -123,12 +124,12 @@ class VoiceTest {
     }
 
     @Test
-    fun muiAndKayAreSeparateBuiltInVoices() {
+    fun muiAndKayAreSeparateEnglishVoicesAvailableOnDemand() {
         val mui = catalog.single { it.id == SignatureVoices.MUI }
         val kay = catalog.single { it.id == SignatureVoices.KAY }
         assertEquals("MUI" to Register.MASCULINE, mui.name to mui.register)
         assertEquals("KAY" to Register.FEMININE, kay.name to kay.register)
-        assertTrue(VoicePacks.signature.bundled)
+        assertFalse(VoicePacks.signature.bundled)
         assertEquals("Chapter One.", SignatureVoices.prepare("Chapter One"))
         assertEquals("Go.", SignatureVoices.prepare("“Go.”"))
         assertEquals("Come on.", SignatureVoices.prepare("“Come on,”"))
@@ -151,6 +152,7 @@ class VoiceTest {
         assertTrue(catalog.all { it.accent.isNotBlank() && it.timbre.isNotBlank() && it.pace.isNotBlank() && it.language.isNotBlank() && it.emotionalRange.isNotBlank() })
         assertTrue(catalog.any { "british" in it.searchText && "expressive" in it.searchText })
         assertTrue(VoicePacks.all.all { it.sha256.length == 64 && it.url.startsWith("https://") })
+        assertTrue(VoicePacks.all.flatMap { it.voices }.all { VoiceLanguages.isEnglish(it.language) })
         assertTrue(catalog.any { it.id == ai.sourcereader.app.model.ReaderSettings.DEFAULT_NARRATOR })
     }
 }
