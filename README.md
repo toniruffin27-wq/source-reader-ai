@@ -10,7 +10,7 @@ Status: **v1.4.0 (versionCode 6)**, package `ai.sourcereader.app`, Android 8.0+ 
 
 On the device, open the [latest release](../../releases/latest) and tap `source-ai-reader.apk`. If Android says it is not compatible, use `source-ai-reader-universal.apk`.
 
-Pushing a tag such as `v1.4.0` runs the tests and builds signed release APKs when the signing secrets are set. Other [Actions runs](../../actions/workflows/android.yml) keep a debug APK plus the test reports. A signed release contains:
+Pushing a tag such as `v1.4.0` runs the tests and builds release APKs signed with the shared Source ecosystem key (certificate SHA-256 `74e8ddb4…0683`, the same key as Source-Hub, SourceBots, Great Source AI and Source Music). Other [Actions runs](../../actions/workflows/android.yml) keep a debug APK plus the test reports. A signed release contains:
 
 | File | For |
 |---|---|
@@ -36,13 +36,13 @@ adb install -r app/build/outputs/apk/debug/app-universal-debug.apk
 
 The first build downloads the speech runtime and the bundled Studio Eight pack, and checks the pack against a pinned SHA-256.
 
-Release APKs require a private keystore. There is no debug-key fallback: `assembleRelease` fails when the signing secrets are missing. See [docs/release-signing.md](docs/release-signing.md).
+Release APKs require the shared release keystore. There is no debug-key fallback: `assembleRelease` fails when the signing secrets are missing. See [docs/release-signing.md](docs/release-signing.md).
 
 ```sh
-export SOURCE_READER_KEYSTORE=/absolute/path/to/release.jks
-export SOURCE_READER_KEYSTORE_PASSWORD=...
-export SOURCE_READER_KEY_ALIAS=...
-export SOURCE_READER_KEY_PASSWORD=...
+export SIGNING_KEYSTORE=/absolute/path/to/shared-release.jks
+export SIGNING_STORE_PASSWORD=...
+export SIGNING_KEY_ALIAS=...
+export SIGNING_KEY_PASSWORD=...
 ./gradlew assembleRelease
 ```
 
@@ -138,6 +138,6 @@ The speech runtime, sherpa-onnx, is Apache 2.0 but includes espeak-ng, which is 
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — design, data formats and extension points
 - [HARDWARE-TEST-CHECKLIST.md](HARDWARE-TEST-CHECKLIST.md) — tablet sign-off list
-- [docs/release-signing.md](docs/release-signing.md) — release keystore and CI secrets
+- [docs/release-signing.md](docs/release-signing.md) — shared release keystore and CI secrets
 - [docs/ecosystem/schemas.json](docs/ecosystem/schemas.json) and [docs/ecosystem/github-pat.md](docs/ecosystem/github-pat.md) — issue contract and token setup
 - [LICENSE](LICENSE), [legal/PRIVACY_POLICY.md](legal/PRIVACY_POLICY.md), [legal/THIRD_PARTY_TERMS.md](legal/THIRD_PARTY_TERMS.md) — project licence, privacy and third-party terms

@@ -41,7 +41,8 @@ class VersionConsistencyTest {
         assertFalse("release must not fall back to the debug signing key", text.contains("?: signingConfigs.debug"))
         assertTrue(text.contains("hasReleaseSigning"))
         assertTrue(text.contains("Release signing secrets are missing"))
-        assertTrue(repoFile("docs/release-signing.md").readText().contains("SOURCE_READER_KEYSTORE_BASE64"))
+        assertTrue(text.contains("SIGNING_KEYSTORE"))
+        assertTrue(repoFile("docs/release-signing.md").readText().contains("SIGNING_KEYSTORE_B64"))
     }
 
     @Test

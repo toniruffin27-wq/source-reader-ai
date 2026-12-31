@@ -7,11 +7,11 @@ Target devices:
 - Samsung Galaxy Tab S11 (S11)
 
 ## Install and build
-- [ ] Install the debug APK on both tablets.
+- [ ] Install the signed release APK on both tablets. Remove any older debug install first.
 - [ ] Confirm the package is `ai.sourcereader.app`, version `1.4.0` (versionCode 6), and Android 8.0 or later.
 - [ ] Confirm About shows the same version.
 - [ ] Confirm no secret, token or GitHub PAT appears in logcat.
-- [ ] Confirm release build is signed only after the four signing secrets are set; debug APK is not a Play release.
+- [ ] Confirm the release APK is signed with the shared release certificate (SHA-256 `74e8ddb4…0683`).
 
 ## First launch and lock
 - [ ] Fresh install opens on the lock screen. Default PIN `0110` unlocks it.

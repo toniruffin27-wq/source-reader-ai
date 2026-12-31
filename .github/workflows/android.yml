@@ -65,22 +65,32 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools platforms;android-35 build-tools;35.0.0
-      - name: Decode release keystore
+      - name: Decode shared ecosystem release keystore
         env:
-          KEYSTORE_BASE64: ${{ secrets.SOURCE_READER_KEYSTORE_BASE64 }}
+          KS_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::Missing SOURCE_READER_KEYSTORE_BASE64. Release builds require signing secrets; see docs/release-signing.md."
+          if [ -z "$KS_B64" ]; then
+            echo "::error::Missing SIGNING_KEYSTORE_B64. Release builds require the shared signing secrets; see docs/release-signing.md."
             exit 1
           fi
-          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
-          echo "SOURCE_READER_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          printf '%s' "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "SIGNING_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
       - name: Build signed release APKs
         run: ./gradlew --no-daemon assembleRelease
         env:
-          SOURCE_READER_KEYSTORE_PASSWORD: ${{ secrets.SOURCE_READER_KEYSTORE_PASSWORD }}
-          SOURCE_READER_KEY_ALIAS: ${{ secrets.SOURCE_READER_KEY_ALIAS }}
-          SOURCE_READER_KEY_PASSWORD: ${{ secrets.SOURCE_READER_KEY_PASSWORD }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+      - name: Verify shared release certificate
+        run: |
+          set -euo pipefail
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"
+          for apk in app/build/outputs/apk/release/*.apk; do
+            echo "== $apk"
+            sha256sum "$apk"
+            "${BT}apksigner" verify --print-certs "$apk" | tee /tmp/release-certs.txt
+            grep -q "74e8ddb446ff9d8b98a80f271e848c950239ab4e4ff109f4c514355d0ea60683" /tmp/release-certs.txt
+          done
       - name: Upload signed release APKs
         uses: actions/upload-artifact@v7
         with:

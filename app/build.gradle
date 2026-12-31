@@ -7,10 +7,11 @@ plugins {
     id "org.jetbrains.kotlin.plugin.serialization"
 }
 
-def releaseKeystore = System.getenv("SOURCE_READER_KEYSTORE")
-def releaseStorePassword = System.getenv("SOURCE_READER_KEYSTORE_PASSWORD")
-def releaseKeyAlias = System.getenv("SOURCE_READER_KEY_ALIAS")
-def releaseKeyPassword = System.getenv("SOURCE_READER_KEY_PASSWORD")
+// Shared Source ecosystem release key (same key signs Source-Hub, SourceBots, Great Source AI and Source Music).
+def releaseKeystore = System.getenv("SIGNING_KEYSTORE")
+def releaseStorePassword = System.getenv("SIGNING_STORE_PASSWORD")
+def releaseKeyAlias = System.getenv("SIGNING_KEY_ALIAS")
+def releaseKeyPassword = System.getenv("SIGNING_KEY_PASSWORD")
 def hasReleaseSigning = [releaseKeystore, releaseStorePassword, releaseKeyAlias, releaseKeyPassword].every { it != null && !it.trim().isEmpty() }
 
 android {
@@ -173,6 +174,6 @@ gradle.taskGraph.whenReady { graph ->
         task.project == project && task.name ==~ /(?i).*(assemble|bundle|package|sign).*release.*/
     }
     if (wantsRelease && !hasReleaseSigning) {
-        throw new GradleException("Release signing secrets are missing. Set SOURCE_READER_KEYSTORE, SOURCE_READER_KEYSTORE_PASSWORD, SOURCE_READER_KEY_ALIAS and SOURCE_READER_KEY_PASSWORD. See docs/release-signing.md.")
+        throw new GradleException("Release signing secrets are missing. Set SIGNING_KEYSTORE, SIGNING_STORE_PASSWORD, SIGNING_KEY_ALIAS and SIGNING_KEY_PASSWORD. See docs/release-signing.md.")
     }
 }
