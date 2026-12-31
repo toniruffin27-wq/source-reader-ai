@@ -49,9 +49,29 @@ jobs:
             app/build/screenshots
             app/build/reports/tests
 
-  release-build:
+  check-signing:
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
-    needs: build-test
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - id: check
+        env:
+          KS: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+          SP: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          KA: ${{ secrets.SIGNING_KEY_ALIAS }}
+          KP: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KS" ] && [ -n "$SP" ] && [ -n "$KA" ] && [ -n "$KP" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Shared signing secrets are not set; skipping the signed release build."
+          fi
+
+  release-build:
+    if: (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') && needs.check-signing.outputs.ready == 'true'
+    needs: [build-test, check-signing]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
