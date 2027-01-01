@@ -4,13 +4,13 @@
 
 A tablet-first Android app that reads English text aloud with expressive neural voices that run on the device. Every reading feature is unlocked. There are no accounts, prices, ads, trials or required servers.
 
-Status: **v1.4.0 (versionCode 6)**, package `ai.sourcereader.app`, Android 8.0+ (API 26), compile/target SDK 35. JVM tests, Node bridge tests, lint and the debug build pass locally. **Not yet signed off on physical tablets** — use [HARDWARE-TEST-CHECKLIST.md](HARDWARE-TEST-CHECKLIST.md).
+Status: **v1.4.1 (versionCode 7)**, package `ai.sourcereader.app`, Android 8.0+ (API 26), compile/target SDK 35. JVM tests, Node bridge tests, lint and the debug build pass locally. **Not yet signed off on physical tablets** — use [HARDWARE-TEST-CHECKLIST.md](HARDWARE-TEST-CHECKLIST.md).
 
 ## Install
 
 On the device, open the [latest release](../../releases/latest) and tap `source-ai-reader.apk`. If Android says it is not compatible, use `source-ai-reader-universal.apk`.
 
-Pushing a tag such as `v1.4.0` runs the tests and builds release APKs signed with the shared Source ecosystem key (certificate SHA-256 `74e8ddb4…0683`, the same key as Source-Hub, SourceBots, Great Source AI and Source Music). Other [Actions runs](../../actions/workflows/android.yml) keep a debug APK plus the test reports. A signed release contains:
+Pushing a tag such as `v1.4.1` runs the tests and builds release APKs signed with the shared Source ecosystem key (certificate SHA-256 `74e8ddb4…0683`, the same key as Source-Hub, SourceBots, Great Source AI and Source Music). Other [Actions runs](../../actions/workflows/android.yml) keep a debug APK plus the test reports. A signed release contains:
 
 | File | For |
 |---|---|
