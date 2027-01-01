@@ -23,7 +23,7 @@ Needs Android 8.0 or later. Studio Eight (eight English narrators) is bundled, s
 
 For a direct debug install, build `app/build/outputs/apk/debug/app-universal-debug.apk` or use the CI debug artifact. Copy it to the tablet and allow "Install unknown apps". This APK uses the Android debug key; it is not a Play Store build and not a signed release.
 
-The app opens on a lock screen. New PINs must have 6 to 12 digits and are checked with PBKDF2-HMAC-SHA256 and a per-install salt. Existing 4-digit installs can still unlock with `0110`; after that the app prompts for a 6+ digit upgrade. Failed attempts and escalating lockout deadlines (5 tries → 30 seconds, then longer) persist across restarts. This keeps casual hands out; it does not encrypt the library.
+The app opens on a lock screen. New PINs must have 6 to 12 digits and are checked with PBKDF2-HMAC-SHA256 and a per-install salt. Existing 4-digit installs can still unlock with `0110`; after that the app prompts for a 6+ digit upgrade. Failed attempts and escalating lockout deadlines (5 tries → 30 seconds, then longer) persist across restarts. When the device has an enrolled fingerprint or face and the auth library is present, the lock screen shows **USE BIOMETRICS**; biometrics are also blocked during a PIN lockout. This keeps casual hands out; it does not encrypt the library.
 
 ## Build
 

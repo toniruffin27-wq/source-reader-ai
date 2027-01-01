@@ -4,6 +4,10 @@ import ai.sourcereader.app.R
 import ai.sourcereader.app.lock.LockPolicy
 import ai.sourcereader.app.lock.LockResult
 import ai.sourcereader.app.lock.LockStore
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -54,6 +59,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import kotlinx.coroutines.delay
 
 /** PIN entry. Attempts and lockout deadlines come from persistent storage, never from memory. */
@@ -67,6 +74,44 @@ fun LockScreen(lock: LockStore, onUnlock: (legacyPin: Boolean) -> Unit) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val keyboard = LocalSoftwareKeyboardController.current
     val remainingSeconds = ((lockoutUntil - now + 999) / 1000).coerceAtLeast(0)
+    val context = LocalContext.current
+    val activity = remember(context) { context.findFragmentActivity() }
+    val biometricAvailable = remember(context, activity) {
+        activity != null && BiometricManager.from(context)
+            .canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
+    }
+
+    fun biometricUnlock() {
+        if (activity == null || remainingSeconds > 0) return
+        val prompt = BiometricPrompt(
+            activity,
+            ContextCompat.getMainExecutor(context),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    if (lock.unlockWithBiometrics()) {
+                        keyboard?.hide()
+                        pin = ""
+                        notice = null
+                        detail = null
+                        onUnlock(false)
+                    } else {
+                        val left = ((lock.state().lockoutUntil - System.currentTimeMillis() + 999) / 1000).coerceAtLeast(1)
+                        lockoutUntil = lock.state().lockoutUntil
+                        notice = "Too many tries. Try again in $left seconds."
+                        detail = "This lock lasts after the app restarts."
+                    }
+                }
+            },
+        )
+        prompt.authenticate(
+            BiometricPrompt.PromptInfo.Builder()
+                .setTitle("Unlock Source Reader AI")
+                .setSubtitle("Use your device biometrics")
+                .setNegativeButtonText("Use PIN")
+                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                .build(),
+        )
+    }
 
     LaunchedEffect(lockoutUntil) {
         while (true) {
@@ -155,8 +200,20 @@ fun LockScreen(lock: LockStore, onUnlock: (legacyPin: Boolean) -> Unit) {
                 }
                 detail?.let { message -> Text(message, style = Type.Small, color = Rose.Ink, textAlign = TextAlign.Center) }
                 GoldButton(if (remainingSeconds > 0) "LOCKED FOR ${remainingSeconds}s" else "UNLOCK", ::submit, Modifier.fillMaxWidth().heightIn(min = 58.dp), large = true, enabled = remainingSeconds == 0L)
+                if (biometricAvailable) {
+                    GoldButton("USE BIOMETRICS", { biometricUnlock() }, Modifier.fillMaxWidth().heightIn(min = 58.dp), large = true, enabled = remainingSeconds == 0L)
+                }
             }
             Text("Private on this device", Modifier.padding(top = if (short) 14.dp else 80.dp), style = Type.Subheading.copy(fontWeight = FontWeight.Medium), color = Rose.Ink)
         }
     }
+}
+
+private fun Context.findFragmentActivity(): FragmentActivity? {
+    var current: Context = this
+    while (current is ContextWrapper) {
+        if (current is FragmentActivity) return current
+        current = current.baseContext
+    }
+    return null
 }

@@ -28,6 +28,15 @@ class LockStore(
         return decision
     }
 
+    /** Clears any failed tries after a successful device biometric check. Blocked during lockout. */
+    @Synchronized
+    fun unlockWithBiometrics(now: Long = clock()): Boolean {
+        val current = state()
+        if (!LockPolicy.biometricAllowed(current, now)) return false
+        save(LockPolicy.afterBiometric(current))
+        return true
+    }
+
     val usesLegacyPin: Boolean get() = !state().hasCustomPin
 
     fun verifyCurrent(pin: String): Boolean {

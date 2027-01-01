@@ -70,6 +70,11 @@ object LockPolicy {
         return MessageDigest.isEqual(digest.toByteArray(), LEGACY_HASH.toByteArray())
     }
 
+    /** Device biometrics are a valid unlock, but never during a PIN lockout. */
+    fun biometricAllowed(state: LockState, now: Long): Boolean = now >= state.lockoutUntil
+
+    fun afterBiometric(state: LockState): LockState = state.copy(failedAttempts = 0, lockoutUntil = 0)
+
     fun withNewPin(state: LockState, pin: String, salt: ByteArray, iterations: Int = ITERATIONS): LockState {
         require(validNewPin(pin)) { "Use a PIN with 6 to 12 digits." }
         val safeIterations = iterations.coerceAtLeast(1)
