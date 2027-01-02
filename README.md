@@ -6,6 +6,8 @@ A tablet-first Android app that reads English text aloud with expressive neural 
 
 Status: **v1.4.1 (versionCode 7)**, package `ai.sourcereader.app`, Android 8.0+ (API 26), compile/target SDK 35. JVM tests, Node bridge tests, lint and the debug build pass locally. **Not yet signed off on physical tablets** — use [HARDWARE-TEST-CHECKLIST.md](HARDWARE-TEST-CHECKLIST.md).
 
+The shared manual for the four Source apps is [SOURCE-APPS-MANUAL.md](SOURCE-APPS-MANUAL.md). It covers what each app can do and how to build, test, sign, and install each app by hand. A PDF copy is attached to the [latest release](../../releases/latest).
+
 ## Install
 
 On the device, open the [latest release](../../releases/latest) and tap `source-ai-reader.apk`. If Android says it is not compatible, use `source-ai-reader-universal.apk`.

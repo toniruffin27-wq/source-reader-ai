@@ -137,4 +137,6 @@ jobs:
           mv apks/app-universal-release.apk source-ai-reader-universal.apk
           gh release create "$GITHUB_REF_NAME" source-ai-reader.apk source-ai-reader-universal.apk \
             --repo "$GITHUB_REPOSITORY" --verify-tag --title "Source AI Reader ${GITHUB_REF_NAME#v}" \
-            --notes "Most tablets and phones need source-ai-reader.apk. If Android says it is not compatible, use source-ai-reader-universal.apk. Uninstalling deletes the library, notes and saved audio; export a backup first. If an earlier version is installed and Android refuses the update, uninstall it first; that erases its library."
+            --notes "Most tablets and phones need source-ai-reader.apk. If Android says it is not compatible, use source-ai-reader-universal.apk. Uninstalling deletes the library, notes and saved audio; export a backup first. If an earlier version is installed and Android refuses the update, uninstall it first; that erases its library.
+
+          **Manual:** [Source Apps manual](https://github.com/${GITHUB_REPOSITORY}/blob/main/SOURCE-APPS-MANUAL.md) · [Download the PDF manual](https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/SOURCE-APPS-MANUAL.pdf) — what each app can do and how to build, test, sign, and install each app by hand."
